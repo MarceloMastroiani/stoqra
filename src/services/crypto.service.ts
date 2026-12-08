@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { envs } from "../config/envs";
 
 const ALGORITHM = "aes-256-gcm";
@@ -9,10 +9,7 @@ export class CryptoService {
     const iv = randomBytes(12);
     const cipher = createCipheriv(ALGORITHM, KEY, iv);
 
-    const encrypted = Buffer.concat([
-      cipher.update(plainText, "utf8"),
-      cipher.final(),
-    ]);
+    const encrypted = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()]);
 
     const authTag = cipher.getAuthTag();
 
@@ -29,10 +26,7 @@ export class CryptoService {
     const decipher = createDecipheriv(ALGORITHM, KEY, iv);
     decipher.setAuthTag(authTag);
 
-    const decrypted = Buffer.concat([
-      decipher.update(encrypted),
-      decipher.final(),
-    ]);
+    const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
 
     return decrypted.toString("utf8");
   }

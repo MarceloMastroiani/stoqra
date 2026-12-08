@@ -1,4 +1,11 @@
-export const PROVIDERS = ["openai", "anthropic", "openrouter", "google", "groq", "deepseek"] as const;
+export const PROVIDERS = [
+  "openai",
+  "anthropic",
+  "openrouter",
+  "google",
+  "groq",
+  "deepseek",
+] as const;
 
 export type Provider = (typeof PROVIDERS)[number];
 

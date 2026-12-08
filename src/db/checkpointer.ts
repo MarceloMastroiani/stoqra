@@ -1,12 +1,12 @@
-import { Database } from "bun:sqlite";
-import { BaseCheckpointSaver } from "@langchain/langgraph-checkpoint";
+import type { Database } from "bun:sqlite";
+import type { RunnableConfig } from "@langchain/core/runnables";
 import type {
   Checkpoint,
   CheckpointMetadata,
   CheckpointTuple,
   PendingWrite,
 } from "@langchain/langgraph-checkpoint";
-import type { RunnableConfig } from "@langchain/core/runnables";
+import { BaseCheckpointSaver } from "@langchain/langgraph-checkpoint";
 
 export class BunSqliteSaver extends BaseCheckpointSaver {
   private db: Database;
@@ -52,34 +52,28 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
     const checkpointId = config.configurable?.checkpoint_id;
 
     const row = checkpointId
-      ? this.db
+      ? (this.db
           .query(
-            `SELECT * FROM checkpoints WHERE thread_id = ? AND checkpoint_ns = ? AND checkpoint_id = ?`
+            `SELECT * FROM checkpoints WHERE thread_id = ? AND checkpoint_ns = ? AND checkpoint_id = ?`,
           )
-          .get(threadId, checkpointNs, checkpointId) as any
-      : this.db
+          .get(threadId, checkpointNs, checkpointId) as any)
+      : (this.db
           .query(
             `SELECT * FROM checkpoints WHERE thread_id = ? AND checkpoint_ns = ?
-             ORDER BY checkpoint_id DESC LIMIT 1`
+             ORDER BY checkpoint_id DESC LIMIT 1`,
           )
-          .get(threadId, checkpointNs) as any;
+          .get(threadId, checkpointNs) as any);
 
     if (!row) return undefined;
 
-    const checkpoint = (await this.serde.loadsTyped(
-      row.type,
-      row.checkpoint
-    )) as Checkpoint;
-    const metadata = (await this.serde.loadsTyped(
-      row.type,
-      row.metadata
-    )) as CheckpointMetadata;
+    const checkpoint = (await this.serde.loadsTyped(row.type, row.checkpoint)) as Checkpoint;
+    const metadata = (await this.serde.loadsTyped(row.type, row.metadata)) as CheckpointMetadata;
 
     //
     const writeRows = this.db
       .query(
         `SELECT * FROM writes WHERE thread_id = ? AND checkpoint_ns = ? AND checkpoint_id = ?
-         ORDER BY task_id, idx`
+         ORDER BY task_id, idx`,
       )
       .all(threadId, checkpointNs, row.checkpoint_id) as any[];
 
@@ -115,7 +109,7 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
   // Recorrer el historial
   async *list(
     config: RunnableConfig,
-    options?: { limit?: number; before?: RunnableConfig }
+    options?: { limit?: number; before?: RunnableConfig },
   ): AsyncGenerator<CheckpointTuple> {
     const threadId = config.configurable?.thread_id;
     const checkpointNs = config.configurable?.checkpoint_ns ?? "";
@@ -148,7 +142,7 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
   async put(
     config: RunnableConfig,
     checkpoint: Checkpoint,
-    metadata: CheckpointMetadata
+    metadata: CheckpointMetadata,
   ): Promise<RunnableConfig> {
     const threadId = config.configurable?.thread_id;
     const checkpointNs = config.configurable?.checkpoint_ns ?? "";
@@ -172,7 +166,7 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
         type,
         serializedCheckpoint,
         serializedMetadata,
-      ]
+      ],
     );
 
     return {
@@ -185,11 +179,7 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
   }
 
   // Guardar los cambios en borrador
-  async putWrites(
-    config: RunnableConfig,
-    writes: PendingWrite[],
-    taskId: string
-  ): Promise<void> {
+  async putWrites(config: RunnableConfig, writes: PendingWrite[], taskId: string): Promise<void> {
     const threadId = config.configurable?.thread_id;
     const checkpointNs = config.configurable?.checkpoint_ns ?? "";
     const checkpointId = config.configurable?.checkpoint_id;
@@ -202,7 +192,7 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(thread_id, checkpoint_ns, checkpoint_id, task_id, idx) DO UPDATE SET
            channel = excluded.channel, type = excluded.type, value = excluded.value`,
-        [threadId, checkpointNs, checkpointId, taskId, idx, channel, type, serializedValue]
+        [threadId, checkpointNs, checkpointId, taskId, idx, channel, type, serializedValue],
       );
     }
   }

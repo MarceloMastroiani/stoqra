@@ -32,12 +32,15 @@ class DatabaseService {
   }
 
   getUser(userId: string): UserRecord | null {
-    return this.db
-      .query<UserRecord, [string]>("SELECT * FROM users WHERE user_id = ?")
-      .get(userId);
+    return this.db.query<UserRecord, [string]>("SELECT * FROM users WHERE user_id = ?").get(userId);
   }
 
-  upsertUser(userId: string, provider: string, model: string | null, apiKeyEncrypted: string): void {
+  upsertUser(
+    userId: string,
+    provider: string,
+    model: string | null,
+    apiKeyEncrypted: string,
+  ): void {
     this.db.run(
       `INSERT INTO users (user_id, provider, model, api_key_encrypted)
        VALUES (?, ?, ?, ?)
@@ -46,7 +49,7 @@ class DatabaseService {
          model = excluded.model,
          api_key_encrypted = excluded.api_key_encrypted,
          updated_at = datetime('now')`,
-      [userId, provider, model, apiKeyEncrypted]
+      [userId, provider, model, apiKeyEncrypted],
     );
   }
 

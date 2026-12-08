@@ -26,7 +26,7 @@ describe("createLogger", () => {
         nested: { api_key_encrypted: "enc-secret", token: "bot-token" },
         safe: "visible",
       },
-      "test"
+      "test",
     );
 
     const logs = output();

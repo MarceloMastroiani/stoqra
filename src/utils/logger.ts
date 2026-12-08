@@ -29,7 +29,7 @@ export function createLogger(options: CreateLoggerOptions = {}): pino.Logger {
         censor: "[REDACTED]",
       },
     },
-    options.destination
+    options.destination,
   );
 }
 

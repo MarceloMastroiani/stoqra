@@ -22,10 +22,10 @@ Además encontré un bug mientras migraba: el teclado inline de proveedores se m
 ## 2. Cómo funciona grammY (lo mínimo que necesito recordar)
 
 1. Telegram manda **updates** (mensajes, callbacks, etc.).
-2. `bot.start()` arranca el *long polling*: pide updates y los pasa por una **cadena de middleware**.
+2. `bot.start()` arranca el _long polling_: pide updates y los pasa por una **cadena de middleware**.
 3. Cada handler recibe un `ctx` (contexto) con el update, helpers (`ctx.reply`, `ctx.answerCallbackQuery`) y la API (`ctx.api`).
 4. Los handlers se ejecutan **en orden de registro**; el que responde no corta la cadena salvo que no llame a `next()` (los míos no lo llaman, así que cortan).
-5. Los *filtros* son strings con azúcar: `bot.on("message:text")` no solo filtra, también **estrecha el tipo** del contexto.
+5. Los _filtros_ son strings con azúcar: `bot.on("message:text")` no solo filtra, también **estrecha el tipo** del contexto.
 
 La diferencia más importante con Telegraf: en grammY los filtros son tipos, no solo runtime. Eso es lo que me permite borrar los guards manuales del controller.
 
@@ -80,7 +80,7 @@ process.once("SIGTERM", () => bot.stop());
 
 Cosas que aprendí acá:
 
-- **`new Bot<BotContext>`**: el genérico es el tipo de contexto de *afuera*. Lo necesito porque el plugin de conversaciones agrega `ctx.conversation`.
+- **`new Bot<BotContext>`**: el genérico es el tipo de contexto de _afuera_. Lo necesito porque el plugin de conversaciones agrega `ctx.conversation`.
 - **`bot.start()` en grammY arranca el polling**, no registra el comando `/start`. En Telegraf `bot.start(cb)` era el handler del comando. Esa colisión de nombres es la trampa número uno de la migración: el handler del comando ahora es `bot.command("start", ...)` y está en las rutas.
 - **`onStart`** me da la info del bot (`me.username`), así que el log confirma que el polling arrancó de verdad.
 - **`bot.catch`** recibe un `BotError`: `err.error` es la excepción real y `err.ctx` el contexto donde ocurrió. Por eso puedo responderle al usuario desde ahí, cosa que en Telegraf hacía con `(err, ctx)`.
@@ -125,8 +125,8 @@ export const setUpRoutes = (bot: Bot<BotContext>) => {
   bot.use(
     createConversation(
       createSetApiKeyConversation({ userService, cryptoService, agentService }),
-      SET_API_KEY_CONVERSATION
-    )
+      SET_API_KEY_CONVERSATION,
+    ),
   );
 
   bot.command("start", (ctx) => botController.start(ctx));
@@ -143,7 +143,7 @@ Decisiones:
 - **El orden importa**: `conversations()` se instala antes de `createConversation`, y ambos antes del comando que los invoca. En grammY no podés entrar a una conversación que no fue instalada previamente.
 - **`ctx.conversation.enter("setApiKey")`** inicia el flujo. Uso una constante (`SET_API_KEY_CONVERSATION`) y no un string suelto para que el nombre no se desincronice entre el registro y la invocación.
 - **Los comandos van antes del handler de texto.** Un mensaje `/start` también matchea `message:text` (los comandos son mensajes de texto con entidades). Si registrara primero el texto, el comando nunca llegaría a su handler.
-- **`bot.command("cancel")` global** solo responde cuando *no* hay conversación activa. Mientras hay una, el plugin intercepta el update y lo consume la conversación (lo manejo adentro con `waitForCommand("cancel")`).
+- **`bot.command("cancel")` global** solo responde cuando _no_ hay conversación activa. Mientras hay una, el plugin intercepta el update y lo consume la conversación (lo manejo adentro con `waitForCommand("cancel")`).
 - **`message("text")` de Telegraf → `"message:text"`**: mismo comportamiento, pero ahora es un filtro tipado y no necesito importar `telegraf/filters`.
 - Eliminé la clase `BotRouter`: con cuatro líneas de registro no aportaba nada.
 
@@ -204,11 +204,9 @@ await conversation.external(() => deps.userService.getUser(userId));
 ```ts
 const existing = await conversation.external(() => deps.userService.getUser(userId));
 
-const apiKeyEncrypted = await conversation.external(() =>
-  deps.cryptoService.encrypt(apiKey)
-);
+const apiKeyEncrypted = await conversation.external(() => deps.cryptoService.encrypt(apiKey));
 await conversation.external(() =>
-  deps.userService.createUser(userId, provider, model, apiKeyEncrypted)
+  deps.userService.createUser(userId, provider, model, apiKeyEncrypted),
 );
 await conversation.external(() => {
   deps.agentService.invalidateUser(userId);
@@ -249,11 +247,11 @@ await ctx.reply("Selecciona tu proveedor de IA", { reply_markup: keyboard });
 
 Diferencias con Telegraf:
 
-| Telegraf | grammY |
-|---|---|
-| `Markup.button.callback(label, data)` | `keyboard.text(label, data)` |
-| `Markup.inlineKeyboard([[btn]])` | `new InlineKeyboard()` + `.row()` |
-| `ctx.reply(texto, markup)` | `ctx.reply(texto, { reply_markup: markup })` |
+| Telegraf                              | grammY                                       |
+| ------------------------------------- | -------------------------------------------- |
+| `Markup.button.callback(label, data)` | `keyboard.text(label, data)`                 |
+| `Markup.inlineKeyboard([[btn]])`      | `new InlineKeyboard()` + `.row()`            |
+| `ctx.reply(texto, markup)`            | `ctx.reply(texto, { reply_markup: markup })` |
 
 El **callback data** lleva prefijo (`provider:openai`) para que no colisione con futuros botones. Después lo leo con:
 
@@ -266,13 +264,13 @@ const provider = providerCtx.callbackQuery.data.slice(PROVIDER_CALLBACK_PREFIX.l
 
 - `answerCallbackQuery()` es **obligatorio**: si no, Telegram deja el botón "cargando" hasta que expira.
 - Uso `.slice()` en vez de `ctx.match` porque el tipo de `match` es `string | RegExpMatchArray | undefined` y con `strict` + `noUncheckedIndexedAccess` tendría que hacer guards extra sin ganar nada.
-- `isProvider` es un *type guard* (`value is Provider`) que valida contra `PROVIDERS`; sin él, `slice` devuelve `string` y no puedo pasarlo a `createUser`.
+- `isProvider` es un _type guard_ (`value is Provider`) que valida contra `PROVIDERS`; sin él, `slice` devuelve `string` y no puedo pasarlo a `createUser`.
 
 Y el mensaje de selección se **edita** en vez de mandar otro:
 
 ```ts
 await providerCtx.editMessageText(
-  `Proveedor: ${provider}\n\n¿Qué modelo usás? (ej: ${modelExample})`
+  `Proveedor: ${provider}\n\n¿Qué modelo usás? (ej: ${modelExample})`,
 );
 ```
 
@@ -303,7 +301,7 @@ Borro el mensaje con la clave del chat. El `.catch(() => {})` es porque `deleteM
 
 ```ts
 await keyCtx.reply(
-  `✅ Configuración guardada.\n\nProveedor: ${provider}\nModelo: ${model}\nAPI Key: configurada`
+  `✅ Configuración guardada.\n\nProveedor: ${provider}\nModelo: ${model}\nAPI Key: configurada`,
 );
 ```
 
@@ -344,7 +342,7 @@ export class BotController {
   constructor(
     private readonly userService: UserService,
     private readonly cryptoService: CryptoService,
-    private readonly agentService: AgentService
+    private readonly agentService: AgentService,
   ) {}
 
   async handleDocument(ctx: DocumentContext) {
@@ -381,11 +379,13 @@ Qué saqué y por qué:
 
 - **Todo el flujo de API key**: ahora vive en la conversación. El controller volvió a ser lo que debería ser: recibir un mensaje y delegar.
 - **Los guards manuales**:
+
   ```ts
   // antes
   if (!ctx.message || !("text" in ctx.message)) return;
   // ahora el tipo ya lo garantiza
   ```
+
   `Filter<Context, "message:text">` me da `ctx.message.text: string`. El handler de la ruta está registrado con ese mismo filtro, así que los tipos encajan.
 - **`sessionId = ${userId}-${chatId}`** sigue igual: eso es para el `thread_id` del agente de LangChain (memoria de conversación), no tiene que ver con el estado de grammY.
 - Los servicios en el constructor quedaron igual; `userService` y `cryptoService` hoy no se usan en el controller pero los dejo porque la fábrica de la conversación los recibe en las rutas. Se podrían sacar del controller si querés limpiar más.

@@ -1,8 +1,5 @@
-import { createAgent } from "langchain";
 import { ChatOpenRouter } from "@langchain/openrouter";
-import databaseService from "../db/database";
-import { BunSqliteSaver } from "../db/checkpointer";
-
+import { createAgent } from "langchain";
 import {
   DEFAULT_MAX_TOKENS,
   DEFAULT_MODEL,
@@ -10,10 +7,12 @@ import {
   PROVIDER_BASE_URLS,
   type Provider,
 } from "../config";
+import { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
-import type { UserService } from "./user.service";
-import type { CryptoService } from "./crypto.service";
+import databaseService from "../db/database";
 import { logger } from "../utils/logger";
+import type { CryptoService } from "./crypto.service";
+import type { UserService } from "./user.service";
 
 type Agent = ReturnType<typeof createAgent>;
 
@@ -25,8 +24,7 @@ export class AgentService {
 
   constructor(
     private readonly userService: UserService,
-    private readonly cryptoService: CryptoService
-
+    private readonly cryptoService: CryptoService,
   ) {}
 
   async getResponse(message: string, sessionId: string, userId: string): Promise<string> {
@@ -58,13 +56,12 @@ export class AgentService {
             },
           ],
         },
-        config
+        config,
       );
 
       const lastMessage = result.messages[result.messages.length - 1];
 
       if (lastMessage && "content" in lastMessage) {
-
         return lastMessage.content as string;
       }
 
@@ -93,7 +90,7 @@ export class AgentService {
 
   private buildAgent(user: UserRecord): Agent {
     const apiKey = this.cryptoService.decrypt(user.api_key_encrypted);
-    const baseURL = PROVIDER_BASE_URLS[user.provider as Provider ];
+    const baseURL = PROVIDER_BASE_URLS[user.provider as Provider];
 
     const model = new ChatOpenRouter({
       model: user.model ?? DEFAULT_MODEL[user.provider as Provider],

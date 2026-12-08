@@ -1,7 +1,7 @@
-import { InlineKeyboard } from "grammy";
 import type { Conversation } from "@grammyjs/conversations";
+import { InlineKeyboard } from "grammy";
 
-import { PROVIDERS, DEFAULT_MODEL,type Provider } from "../../config";
+import { DEFAULT_MODEL, PROVIDERS, type Provider } from "../../config";
 import type { AgentService } from "../../services/agent.service";
 import type { CryptoService } from "../../services/crypto.service";
 import type { UserService } from "../../services/user.service";
@@ -24,7 +24,7 @@ function isProvider(value: string): value is Provider {
 export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
   return async function setApiKey(
     conversation: Conversation<BotContext, ConversationContext>,
-    ctx: ConversationContext
+    ctx: ConversationContext,
   ): Promise<void> {
     const userId = ctx.from?.id.toString();
     if (!userId) return;
@@ -34,7 +34,7 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
     const existing = await conversation.external(() => deps.userService.getUser(userId));
     if (existing) {
       await ctx.reply(
-        "Ya tenés una API key configurada. Vamos a reemplazarla. Usá /cancel para cancelar."
+        "Ya tenés una API key configurada. Vamos a reemplazarla. Usá /cancel para cancelar.",
       );
     }
 
@@ -54,7 +54,7 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
 
     // Espera la selección del proveedor a través de un callback query
     const providerCtx = await conversation.waitForCallbackQuery(
-      new RegExp(`^${PROVIDER_CALLBACK_PREFIX}.+$`) // Expresión regular para validar el callback query
+      new RegExp(`^${PROVIDER_CALLBACK_PREFIX}.+$`), // Expresión regular para validar el callback query
     );
     await providerCtx.answerCallbackQuery(); // Responde el callback query para evitar que el bot quede esperando indefinidamente
 
@@ -67,15 +67,13 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
 
     const modelDefault = DEFAULT_MODEL[provider];
     await providerCtx.editMessageText(
-      `Proveedor: ${provider}\n\nModelo por defecto: ${modelDefault}`
+      `Proveedor: ${provider}\n\nModelo por defecto: ${modelDefault}`,
     );
 
     await providerCtx.reply(`Ingresá tu API key de ${provider}:`);
     let keyCtx = await conversation.waitFor("message:text");
     while (!keyCtx.message.text.trim()) {
-      await keyCtx.reply(
-        "La API Key no puede estar vacía. Escribila o /cancel para cancelar."
-      );
+      await keyCtx.reply("La API Key no puede estar vacía. Escribila o /cancel para cancelar.");
       keyCtx = await conversation.waitFor("message:text");
     }
     const apiKey = keyCtx.message.text.trim();
@@ -83,11 +81,9 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
     // No dejamos la API key visible en el chat.
     await keyCtx.deleteMessage().catch(() => {});
 
-    const apiKeyEncrypted = await conversation.external(() =>
-      deps.cryptoService.encrypt(apiKey)
-    );
+    const apiKeyEncrypted = await conversation.external(() => deps.cryptoService.encrypt(apiKey));
     await conversation.external(() =>
-      deps.userService.createUser(userId, provider, modelDefault, apiKeyEncrypted)
+      deps.userService.createUser(userId, provider, modelDefault, apiKeyEncrypted),
     );
 
     // Descartamos el agente cacheado para que use la key nueva.
@@ -96,7 +92,7 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
     });
 
     await keyCtx.reply(
-      `✅ Configuración guardada.\n\nProveedor: ${provider}\nModelo: ${modelDefault}\nAPI Key: configurada`
+      `✅ Configuración guardada.\n\nProveedor: ${provider}\nModelo: ${modelDefault}\nAPI Key: configurada`,
     );
   };
 }

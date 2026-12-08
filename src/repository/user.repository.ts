@@ -1,9 +1,7 @@
-
-import databaseService from "../db/database";
 import type { UserRecord } from "../db/database";
+import databaseService from "../db/database";
 
 export class UserRepository {
-
   constructor(private readonly db = databaseService) {}
 
   getUser(userId: string): UserRecord | null {
