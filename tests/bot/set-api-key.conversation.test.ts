@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Bot } from "grammy";
 import type { Update, UserFromGetMe } from "grammy/types";
-
 import type { BotContext } from "../../src/bot/context";
+import { validateApiKeyInput } from "../../src/bot/conversations/set-api-key.conversation";
 import { DEFAULT_MODEL } from "../../src/config";
 import type { Container } from "../../src/container";
 import { BotController } from "../../src/controllers/bot.controller";
@@ -222,6 +222,44 @@ async function selectProvider(harness: Harness, provider = "openai"): Promise<vo
   await harness.bot.handleUpdate(callbackUpdate(`provider:${provider}`));
 }
 
+describe("validación de la API key", () => {
+  test("acepta una key sin espacios y con largo suficiente", () => {
+    expect(validateApiKeyInput(`  ${VALID_KEY}  `)).toEqual({ ok: true, value: VALID_KEY });
+  });
+
+  test("rechaza una key vacía", () => {
+    const result = validateApiKeyInput("   ");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("debía rechazar la key vacía");
+    expect(result.message).toContain("vacía");
+  });
+
+  test("rechaza comandos", () => {
+    const result = validateApiKeyInput("/start");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("debía rechazar el comando");
+    expect(result.message).toContain("comando");
+  });
+
+  test("rechaza keys con espacios internos", () => {
+    const result = validateApiKeyInput("sk con espacios dentro");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("debía rechazar los espacios");
+    expect(result.message).toContain("espacios");
+  });
+
+  test("rechaza keys demasiado cortas", () => {
+    const result = validateApiKeyInput("corta");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("debía rechazar la key corta");
+    expect(result.message).toContain("demasiado corta");
+  });
+});
+
 describe("conversación /setapikey", () => {
   test("no inicia la conversación en grupos", async () => {
     const harness = createHarness();
@@ -264,5 +302,39 @@ describe("conversación /setapikey", () => {
     expect(hasText(harness.calls, "revocá/rotá")).toBe(true);
     expect(harness.createdUsers).toHaveLength(0);
     expect(harness.invalidatedUsers).toHaveLength(0);
+  });
+
+  test("un comando en el paso de la key no se guarda y vuelve a pedir la key", async () => {
+    const harness = createHarness();
+
+    await startFlow(harness);
+    await selectProvider(harness);
+
+    await harness.bot.handleUpdate(textUpdate("/start"));
+    await harness.bot.handleUpdate(textUpdate("/setapikey"));
+
+    expect(harness.createdUsers).toHaveLength(0);
+    expect(countText(harness.calls, "Eso es un comando")).toBe(2);
+    expect(countText(harness.calls, "Selecciona tu proveedor")).toBe(1);
+
+    await harness.bot.handleUpdate(textUpdate(VALID_KEY));
+
+    expect(harness.createdUsers).toHaveLength(1);
+  });
+
+  test("rechaza una key con espacios y una demasiado corta, y luego acepta la válida", async () => {
+    const harness = createHarness();
+
+    await startFlow(harness);
+    await selectProvider(harness);
+
+    await harness.bot.handleUpdate(textUpdate("sk con espacios dentro"));
+    await harness.bot.handleUpdate(textUpdate("corta"));
+    await harness.bot.handleUpdate(textUpdate(VALID_KEY));
+
+    expect(hasText(harness.calls, "no puede tener espacios")).toBe(true);
+    expect(hasText(harness.calls, "demasiado corta")).toBe(true);
+    expect(harness.createdUsers).toHaveLength(1);
+    expect(harness.createdUsers[0]?.apiKeyEncrypted).toBe(`enc:${VALID_KEY}`);
   });
 });

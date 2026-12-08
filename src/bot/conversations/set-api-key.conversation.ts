@@ -9,6 +9,7 @@ import { logger } from "../../utils/logger";
 import type { BotContext, ConversationContext } from "../context";
 
 const PROVIDER_CALLBACK_PREFIX = "provider:";
+const MIN_API_KEY_LENGTH = 16;
 
 export const SET_API_KEY_CONVERSATION = "setApiKey";
 
@@ -17,6 +18,44 @@ type SetApiKeyDeps = {
   cryptoService: CryptoService;
   agentService: AgentService;
 };
+
+export type ApiKeyValidation = { ok: true; value: string } | { ok: false; message: string };
+
+export function validateApiKeyInput(rawText: string): ApiKeyValidation {
+  const value = rawText.trim();
+
+  if (!value) {
+    return {
+      ok: false,
+      message: "La API key no puede estar vacía. Escribila o usá /cancel para cancelar.",
+    };
+  }
+
+  if (value.startsWith("/")) {
+    return {
+      ok: false,
+      message:
+        "Eso es un comando, no una API key. Escribí tu key o /cancel para cancelar la configuración.",
+    };
+  }
+
+  if (/\s/.test(value)) {
+    return {
+      ok: false,
+      message:
+        "La API key no puede tener espacios. Volvé a escribirla o usá /cancel para cancelar.",
+    };
+  }
+
+  if (value.length < MIN_API_KEY_LENGTH) {
+    return {
+      ok: false,
+      message: `La API key parece demasiado corta (mínimo ${MIN_API_KEY_LENGTH} caracteres). Volvé a escribirla o usá /cancel para cancelar.`,
+    };
+  }
+
+  return { ok: true, value };
+}
 
 function isProvider(value: string): value is Provider {
   return (PROVIDERS as readonly string[]).includes(value);
@@ -77,11 +116,20 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
         "La guardo cifrada y borro tu mensaje apenas la recibo.",
     );
     let keyCtx = await conversation.waitFor("message:text");
-    while (!keyCtx.message.text.trim()) {
-      await keyCtx.reply("La API Key no puede estar vacía. Escribila o /cancel para cancelar.");
-      keyCtx = await conversation.waitFor("message:text");
+    let apiKey: string;
+
+    for (;;) {
+      const text = keyCtx.message.text.trim();
+      const validation = validateApiKeyInput(text);
+      if (!validation.ok) {
+        await keyCtx.reply(validation.message);
+        keyCtx = await conversation.waitFor("message:text");
+        continue;
+      }
+
+      apiKey = validation.value;
+      break;
     }
-    const apiKey = keyCtx.message.text.trim();
 
     // No dejamos la API key visible en el chat.
     try {
