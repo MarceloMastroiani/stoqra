@@ -7,6 +7,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/MarceloMastroiani/stoqra/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MarceloMastroiani/stoqra/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://bun.com"><img alt="Bun" src="https://img.shields.io/badge/runtime-Bun-black"></a>
   <a href="https://grammy.dev"><img alt="grammY" src="https://img.shields.io/badge/bot-grammY-blue"></a>
   <a href="./LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green"></a>
