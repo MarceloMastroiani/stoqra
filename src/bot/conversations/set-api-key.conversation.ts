@@ -26,7 +26,8 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
     conversation: Conversation<BotContext, ConversationContext>,
     ctx: ConversationContext
   ): Promise<void> {
-    const userId = ctx.from?.id.toString() ?? "";
+    const userId = ctx.from?.id.toString();
+    if (!userId) return;
 
     // Lectura de base de datos: siempre dentro de conversation.external porque
     // la conversación se re-ejecuta desde el inicio en cada update.
@@ -68,16 +69,6 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
     await providerCtx.editMessageText(
       `Proveedor: ${provider}\n\nModelo por defecto: ${modelDefault}`
     );
-
-    // ===== TODO: FUTURA ACTUALIZACIÓN: Peguntar si se desea ingresar un modelo en específico. =====
-    // let modelCtx = await conversation.waitFor("message:text");
-    // while (!modelCtx.message.text.trim()) {
-    //   await modelCtx.reply("El modelo no puede estar vacío. Escribí el nombre del modelo.");
-    //   modelCtx = await conversation.waitFor("message:text");
-    // }
-    // const modelName = modelCtx.message.text.trim();
-
-    // await modelCtx.reply(`Modelo: ${modelName}\n\nIngresá tu API key de ${provider}:`);
 
     await providerCtx.reply(`Ingresá tu API key de ${provider}:`);
     let keyCtx = await conversation.waitFor("message:text");

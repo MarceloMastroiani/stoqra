@@ -18,7 +18,7 @@ import {
 export const setUpRoutes = (bot: Bot<BotContext>) => {
   const userService = new UserService(userRepository);
   const agentService = new AgentService(userService, cryptoService);
-  const botController = new BotController(userService, cryptoService, agentService);
+  const botController = new BotController(agentService);
 
   // Las conversations se instalan antes de los handlers que las invocan.
   bot.use(conversations());

@@ -1,6 +1,5 @@
 import { createAgent } from "langchain";
 import { ChatOpenRouter } from "@langchain/openrouter";
-//import { MemorySaver } from "@langchain/langgraph";
 import databaseService from "../db/database";
 import { BunSqliteSaver } from "../db/checkpointer";
 
@@ -14,6 +13,7 @@ import {
 import type { UserRecord } from "../db/database";
 import type { UserService } from "./user.service";
 import type { CryptoService } from "./crypto.service";
+import { logger } from "../utils/logger";
 
 type Agent = ReturnType<typeof createAgent>;
 
@@ -22,10 +22,6 @@ export class AgentService {
   // por lo que sobreviven reinicios del servidor.
   private readonly agents = new Map<string, Agent>();
   private readonly checkpointer = new BunSqliteSaver(databaseService.getRawDb());
-
-  // Compartido entre todos los agentes para conservar la memoria de cada
-  // conversación (thread_id) aunque se reconstruya el agente del usuario.
-  // private readonly checkpointer = new MemorySaver();
 
   constructor(
     private readonly userService: UserService,
@@ -72,9 +68,9 @@ export class AgentService {
         return lastMessage.content as string;
       }
 
-      return "No response from agent";
+      return "El agente no devolvió una respuesta.";
     } catch (error) {
-      console.error("Error in agent service:", error);
+      logger.error({ err: error }, "agent request failed");
       return "No pude procesar tu mensaje. Verificá tu API key con /setapikey.";
     }
   }

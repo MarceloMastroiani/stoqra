@@ -1,24 +1,19 @@
 import type { Context, Filter } from "grammy";
 
 import type { AgentService } from "../services/agent.service";
-import { UserService } from "../services/user.service";
-import { CryptoService } from "../services/crypto.service";
+import { logger } from "../utils/logger";
 
 type TextContext = Filter<Context, "message:text">;
 type DocumentContext = Filter<Context, "message:document">;
 
 export class BotController {
-  constructor(
-    private readonly userService: UserService,
-    private readonly cryptoService: CryptoService,
-    private readonly agentService: AgentService
-  ) {}
+  constructor(private readonly agentService: AgentService) {}
 
   async handleDocument(ctx: DocumentContext) {
     try {
-      return ctx.reply(ctx.message.document.file_name ?? "No file name");
+      return ctx.reply(ctx.message.document.file_name ?? "No pude leer el nombre del archivo.");
     } catch (error) {
-      console.log(error);
+      logger.error({ err: error }, "failed to handle document");
     }
   }
 
@@ -27,14 +22,17 @@ export class BotController {
       const message = ctx.message.text;
       if (!message.trim()) return;
 
-      const userId = ctx.from?.id.toString() ?? "";
-      const chatId = ctx.chat?.id.toString() ?? "";
+      const userId = ctx.from?.id.toString();
+      if (!userId) return;
+
+      const chatId = ctx.chat.id.toString();
       const sessionId = `${userId}-${chatId}`;
 
       const response = await this.agentService.getResponse(message, sessionId, userId);
       await ctx.reply(response);
-    } catch {
-      await ctx.reply("Something went wrong");
+    } catch (error) {
+      logger.error({ err: error }, "failed to handle text message");
+      await ctx.reply("Algo salió mal. Intentá de nuevo en un rato.");
     }
   }
 
