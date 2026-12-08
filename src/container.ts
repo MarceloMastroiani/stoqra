@@ -1,0 +1,30 @@
+import type { Envs } from "./config/envs";
+import { BotController } from "./controllers/bot.controller";
+import { BunSqliteSaver } from "./db/checkpointer";
+import { DatabaseService } from "./db/database";
+import { UserRepository } from "./repository/user.repository";
+import { AgentService } from "./services/agent.service";
+import { CryptoService } from "./services/crypto.service";
+import { UserService } from "./services/user.service";
+
+// Hasta #18 la ruta de la base es fija; después pasa a `envs.dbPath`.
+const DEFAULT_DB_PATH = "stoqra.db";
+
+export type Container = {
+  agentService: AgentService;
+  botController: BotController;
+  cryptoService: CryptoService;
+  userService: UserService;
+};
+
+export function createContainer(envs: Envs): Container {
+  const db = new DatabaseService(DEFAULT_DB_PATH);
+  const cryptoService = new CryptoService(envs.masterKey);
+  const userRepository = new UserRepository(db);
+  const userService = new UserService(userRepository);
+  const checkpointer = new BunSqliteSaver(db.getRawDb());
+  const agentService = new AgentService(userService, cryptoService, checkpointer);
+  const botController = new BotController(agentService);
+
+  return { agentService, botController, cryptoService, userService };
+}

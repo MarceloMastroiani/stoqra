@@ -1,13 +1,18 @@
+import "dotenv/config";
+
 import { Bot } from "grammy";
 
 import type { BotContext } from "./bot/context";
-import { envs } from "./config/runtime-envs";
+import { loadEnvs } from "./config/envs";
+import { createContainer } from "./container";
 import { setUpRoutes } from "./routes/bot.routes";
 import { logger } from "./utils/logger";
 
+const envs = loadEnvs();
+const container = createContainer(envs);
 const bot = new Bot<BotContext>(envs.botToken);
 
-setUpRoutes(bot);
+setUpRoutes(bot, container);
 
 bot.catch((err) => {
   logger.error({ err: err.error }, "bot middleware error");

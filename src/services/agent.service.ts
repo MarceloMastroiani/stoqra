@@ -7,9 +7,8 @@ import {
   PROVIDER_BASE_URLS,
   type Provider,
 } from "../config";
-import { BunSqliteSaver } from "../db/checkpointer";
+import type { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
-import databaseService from "../db/database";
 import { logger } from "../utils/logger";
 import type { CryptoService } from "./crypto.service";
 import type { UserService } from "./user.service";
@@ -20,11 +19,11 @@ export class AgentService {
   // Caché de agentes por usuario. Las credenciales vienen de la base de datos,
   // por lo que sobreviven reinicios del servidor.
   private readonly agents = new Map<string, Agent>();
-  private readonly checkpointer = new BunSqliteSaver(databaseService.getRawDb());
 
   constructor(
     private readonly userService: UserService,
     private readonly cryptoService: CryptoService,
+    private readonly checkpointer: BunSqliteSaver,
   ) {}
 
   async getResponse(message: string, sessionId: string, userId: string): Promise<string> {
