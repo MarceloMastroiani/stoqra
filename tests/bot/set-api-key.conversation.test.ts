@@ -1,8 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { Bot } from "grammy";
 import type { Update, UserFromGetMe } from "grammy/types";
 import type { BotContext } from "../../src/bot/context";
-import { validateApiKeyInput } from "../../src/bot/conversations/set-api-key.conversation";
+import {
+  isCancelCommand,
+  SET_API_KEY_TIMEOUT_MS,
+  validateApiKeyInput,
+} from "../../src/bot/conversations/set-api-key.conversation";
 import { DEFAULT_MODEL } from "../../src/config";
 import type { Container } from "../../src/container";
 import { BotController } from "../../src/controllers/bot.controller";
@@ -222,17 +226,13 @@ async function selectProvider(harness: Harness, provider = "openai"): Promise<vo
   await harness.bot.handleUpdate(callbackUpdate(`provider:${provider}`));
 }
 
+afterEach(() => {
+  setSystemTime();
+});
+
 describe("validación de la API key", () => {
   test("acepta una key sin espacios y con largo suficiente", () => {
     expect(validateApiKeyInput(`  ${VALID_KEY}  `)).toEqual({ ok: true, value: VALID_KEY });
-  });
-
-  test("rechaza una key vacía", () => {
-    const result = validateApiKeyInput("   ");
-
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("debía rechazar la key vacía");
-    expect(result.message).toContain("vacía");
   });
 
   test("rechaza comandos", () => {
@@ -258,6 +258,12 @@ describe("validación de la API key", () => {
     if (result.ok) throw new Error("debía rechazar la key corta");
     expect(result.message).toContain("demasiado corta");
   });
+
+  test("reconoce /cancel con y sin usuario", () => {
+    expect(isCancelCommand("/cancel")).toBe(true);
+    expect(isCancelCommand("/cancel@stoqra_test_bot")).toBe(true);
+    expect(isCancelCommand("/start")).toBe(false);
+  });
 });
 
 describe("conversación /setapikey", () => {
@@ -271,14 +277,13 @@ describe("conversación /setapikey", () => {
     expect(harness.createdUsers).toHaveLength(0);
   });
 
-  test("recomienda una key dedicada al pedir la API key", async () => {
+  test("guarda la key y descarta el agente cacheado", async () => {
     const harness = createHarness();
 
     await startFlow(harness);
     await selectProvider(harness, "openrouter");
     await harness.bot.handleUpdate(textUpdate(VALID_KEY));
 
-    expect(hasText(harness.calls, "usá una key dedicada")).toBe(true);
     expect(harness.createdUsers).toEqual([
       {
         userId: String(USER_ID),
@@ -288,6 +293,8 @@ describe("conversación /setapikey", () => {
       },
     ]);
     expect(harness.invalidatedUsers).toEqual([String(USER_ID)]);
+    expect(hasText(harness.calls, "Configuración guardada")).toBe(true);
+    expect(hasText(harness.calls, "usá una key dedicada")).toBe(true);
   });
 
   test("si falla el borrado, avisa y no guarda la key", async () => {
@@ -314,7 +321,8 @@ describe("conversación /setapikey", () => {
     await harness.bot.handleUpdate(textUpdate("/setapikey"));
 
     expect(harness.createdUsers).toHaveLength(0);
-    expect(countText(harness.calls, "Eso es un comando")).toBe(2);
+    expect(countText(harness.calls, "Eso es un comando")).toBe(1);
+    expect(hasText(harness.calls, "Ya hay una configuración en curso")).toBe(true);
     expect(countText(harness.calls, "Selecciona tu proveedor")).toBe(1);
 
     await harness.bot.handleUpdate(textUpdate(VALID_KEY));
@@ -336,5 +344,65 @@ describe("conversación /setapikey", () => {
     expect(hasText(harness.calls, "demasiado corta")).toBe(true);
     expect(harness.createdUsers).toHaveLength(1);
     expect(harness.createdUsers[0]?.apiKeyEncrypted).toBe(`enc:${VALID_KEY}`);
+  });
+
+  test("/cancel corta el flujo en la elección del proveedor y permite reiniciar", async () => {
+    const harness = createHarness();
+
+    await startFlow(harness);
+    await harness.bot.handleUpdate(textUpdate("/cancel"));
+
+    expect(hasText(harness.calls, "Configuración cancelada")).toBe(true);
+    expect(harness.createdUsers).toHaveLength(0);
+
+    await startFlow(harness);
+
+    expect(countText(harness.calls, "Selecciona tu proveedor")).toBe(2);
+  });
+
+  test("/cancel corta el flujo en el paso de la key y permite reiniciar", async () => {
+    const harness = createHarness();
+
+    await startFlow(harness);
+    await selectProvider(harness);
+    await harness.bot.handleUpdate(textUpdate("/cancel"));
+
+    expect(hasText(harness.calls, "Configuración cancelada")).toBe(true);
+    expect(harness.createdUsers).toHaveLength(0);
+
+    await startFlow(harness);
+
+    expect(countText(harness.calls, "Selecciona tu proveedor")).toBe(2);
+  });
+
+  test("reenviar /setapikey durante el flujo no lo reinicia", async () => {
+    const harness = createHarness();
+
+    await startFlow(harness);
+    await startFlow(harness);
+
+    expect(hasText(harness.calls, "Ya hay una configuración en curso")).toBe(true);
+    expect(countText(harness.calls, "Selecciona tu proveedor")).toBe(1);
+
+    await selectProvider(harness);
+    await harness.bot.handleUpdate(textUpdate(VALID_KEY));
+
+    expect(harness.createdUsers).toHaveLength(1);
+  });
+
+  test("una conversación abandonada se cierra por timeout y se puede reiniciar", async () => {
+    setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const harness = createHarness();
+
+    await startFlow(harness);
+    setSystemTime(new Date(Date.now() + SET_API_KEY_TIMEOUT_MS + 60_000));
+    await harness.bot.handleUpdate(callbackUpdate("provider:openai"));
+
+    expect(countText(harness.calls, "Ingresá tu API key")).toBe(0);
+    expect(harness.createdUsers).toHaveLength(0);
+
+    await startFlow(harness);
+
+    expect(countText(harness.calls, "Selecciona tu proveedor")).toBe(2);
   });
 });

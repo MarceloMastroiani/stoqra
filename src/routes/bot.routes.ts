@@ -5,6 +5,7 @@ import type { BotContext } from "../bot/context";
 import {
   createSetApiKeyConversation,
   SET_API_KEY_CONVERSATION,
+  SET_API_KEY_TIMEOUT_MS,
 } from "../bot/conversations/set-api-key.conversation";
 import type { Container } from "../container";
 
@@ -14,10 +15,12 @@ export const setUpRoutes = (bot: Bot<BotContext>, container: Container) => {
   // Las conversations se instalan antes de los handlers que las invocan.
   bot.use(conversations());
   bot.use(
-    createConversation(
-      createSetApiKeyConversation({ userService, cryptoService, agentService }),
-      SET_API_KEY_CONVERSATION,
-    ),
+    // Se instala la conversación de configuración de API key con un timeout
+    // para que un flujo abandonado no quede abierto indefinidamente.
+    createConversation(createSetApiKeyConversation({ userService, cryptoService, agentService }), {
+      id: SET_API_KEY_CONVERSATION,
+      maxMillisecondsToWait: SET_API_KEY_TIMEOUT_MS,
+    }),
   );
 
   // "/start"
@@ -28,6 +31,13 @@ export const setUpRoutes = (bot: Bot<BotContext>, container: Container) => {
     if (ctx.chat?.type !== "private") {
       await ctx.reply(
         "Por seguridad, configurá tu API key por privado. Abrí un chat privado conmigo y enviá /setapikey.",
+      );
+      return;
+    }
+
+    if (ctx.conversation.active(SET_API_KEY_CONVERSATION) > 0) {
+      await ctx.reply(
+        "Ya hay una configuración en curso. Terminá ese flujo o enviá /cancel para cancelarlo.",
       );
       return;
     }
