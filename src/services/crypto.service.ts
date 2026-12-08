@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { envs } from "../config/envs";
+import { envs } from "../config/runtime-envs";
 
 const ALGORITHM = "aes-256-gcm";
 const KEY = Buffer.from(envs.masterKey, "base64");

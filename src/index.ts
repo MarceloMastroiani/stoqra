@@ -1,7 +1,7 @@
 import { Bot } from "grammy";
 
 import type { BotContext } from "./bot/context";
-import { envs } from "./config/envs";
+import { envs } from "./config/runtime-envs";
 import { setUpRoutes } from "./routes/bot.routes";
 import { logger } from "./utils/logger";
 
