@@ -100,7 +100,7 @@ export class AgentService {
     const baseURL = PROVIDER_BASE_URLS[user.provider as Provider ];
 
     const model = new ChatOpenRouter({
-      model: user.model ?? DEFAULT_MODEL,
+      model: user.model ?? DEFAULT_MODEL[user.provider as Provider],
       apiKey,
       baseURL,
       temperature: DEFAULT_TEMPERATURE,

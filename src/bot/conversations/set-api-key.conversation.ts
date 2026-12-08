@@ -64,7 +64,7 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
       return;
     }
 
-    const modelDefault = provider === "openrouter" ? DEFAULT_MODEL[provider] : DEFAULT_MODEL[provider];
+    const modelDefault = DEFAULT_MODEL[provider];
     await providerCtx.editMessageText(
       `Proveedor: ${provider}\n\nModelo por defecto: ${modelDefault}`
     );
