@@ -1,9 +1,5 @@
-import { createAgent } from "langchain";
 import { ChatOpenRouter } from "@langchain/openrouter";
-//import { MemorySaver } from "@langchain/langgraph";
-import databaseService from "../db/database";
-import { BunSqliteSaver } from "../db/checkpointer";
-
+import { createAgent } from "langchain";
 import {
   DEFAULT_MAX_TOKENS,
   DEFAULT_MODEL,
@@ -11,9 +7,12 @@ import {
   PROVIDER_BASE_URLS,
   type Provider,
 } from "../config";
+import { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
-import type { UserService } from "./user.service";
+import databaseService from "../db/database";
+import { logger } from "../utils/logger";
 import type { CryptoService } from "./crypto.service";
+import type { UserService } from "./user.service";
 
 type Agent = ReturnType<typeof createAgent>;
 
@@ -23,14 +22,9 @@ export class AgentService {
   private readonly agents = new Map<string, Agent>();
   private readonly checkpointer = new BunSqliteSaver(databaseService.getRawDb());
 
-  // Compartido entre todos los agentes para conservar la memoria de cada
-  // conversación (thread_id) aunque se reconstruya el agente del usuario.
-  // private readonly checkpointer = new MemorySaver();
-
   constructor(
     private readonly userService: UserService,
-    private readonly cryptoService: CryptoService
-
+    private readonly cryptoService: CryptoService,
   ) {}
 
   async getResponse(message: string, sessionId: string, userId: string): Promise<string> {
@@ -62,19 +56,18 @@ export class AgentService {
             },
           ],
         },
-        config
+        config,
       );
 
       const lastMessage = result.messages[result.messages.length - 1];
 
       if (lastMessage && "content" in lastMessage) {
-
         return lastMessage.content as string;
       }
 
-      return "No response from agent";
+      return "El agente no devolvió una respuesta.";
     } catch (error) {
-      console.error("Error in agent service:", error);
+      logger.error({ err: error }, "agent request failed");
       return "No pude procesar tu mensaje. Verificá tu API key con /setapikey.";
     }
   }
@@ -97,10 +90,10 @@ export class AgentService {
 
   private buildAgent(user: UserRecord): Agent {
     const apiKey = this.cryptoService.decrypt(user.api_key_encrypted);
-    const baseURL = PROVIDER_BASE_URLS[user.provider as Provider ];
+    const baseURL = PROVIDER_BASE_URLS[user.provider as Provider];
 
     const model = new ChatOpenRouter({
-      model: user.model ?? DEFAULT_MODEL,
+      model: user.model ?? DEFAULT_MODEL[user.provider as Provider],
       apiKey,
       baseURL,
       temperature: DEFAULT_TEMPERATURE,

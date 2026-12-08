@@ -1,15 +1,18 @@
 {
-  "name": "bot-telegram",
-  "module": "index.ts",
+  "name": "stoqra",
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun run --watch src/index.ts"
+    "dev": "bun run --watch src/index.ts",
+    "start": "bun run src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "lint": "biome check .",
+    "format": "biome format --write ."
   },
   "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/bun": "latest",
     "typescript": "^5"
   },
   "dependencies": {
@@ -20,6 +23,7 @@
     "dotenv": "^17.4.2",
     "grammy": "^1.46.0",
     "langchain": "^1.5.10",
+    "pino": "^10.4.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.4.3"
   }

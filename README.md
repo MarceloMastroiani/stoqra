@@ -36,22 +36,22 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 
 ### Comandos
 
-| Comando | Descripción |
-|---------|-------------|
-| `/start` | Saluda e indica cómo configurar el bot |
+| Comando      | Descripción                                                                  |
+| ------------ | ---------------------------------------------------------------------------- |
+| `/start`     | Saluda e indica cómo configurar el bot                                       |
 | `/setapikey` | Inicia la configuración de proveedor y API key (o la reemplaza si ya existe) |
-| `/cancel` | Cancela la configuración en curso |
+| `/cancel`    | Cancela la configuración en curso                                            |
 
 ### Proveedores y modelos por defecto
 
-| Proveedor | Modelo por defecto |
-|-----------|--------------------|
-| `openai` | `gpt-5-mini` |
-| `anthropic` | `claude-sonnet-5-5` |
-| `openrouter` | `deepseek/deepseek-chat` |
-| `google` | `gemini-2.5-flash` |
-| `groq` | `llama-3.3-70b-versatile` |
-| `deepseek` | `deepseek-chat` |
+| Proveedor    | Modelo por defecto        |
+| ------------ | ------------------------- |
+| `openai`     | `gpt-5-mini`              |
+| `anthropic`  | `claude-sonnet-5-5`       |
+| `openrouter` | `deepseek/deepseek-chat`  |
+| `google`     | `gemini-2.5-flash`        |
+| `groq`       | `llama-3.3-70b-versatile` |
+| `deepseek`   | `deepseek-chat`           |
 
 Los modelos por defecto y los parámetros (`temperature: 0`, `maxTokens: 1024`) se definen en [`src/config/index.ts`](./src/config/index.ts).
 
@@ -79,10 +79,10 @@ BOT_TOKEN=tu_token_de_botfather
 MASTER_KEY=tu_clave_en_base64
 ```
 
-| Variable | Obligatoria | Descripción |
-|----------|:-----------:|-------------|
-| `BOT_TOKEN` | Sí | Token del bot, entregado por @BotFather |
-| `MASTER_KEY` | Sí | Clave de 32 bytes codificada en base64, usada para cifrar las API keys |
+| Variable     | Obligatoria | Descripción                                                            |
+| ------------ | :---------: | ---------------------------------------------------------------------- |
+| `BOT_TOKEN`  |     Sí      | Token del bot, entregado por @BotFather                                |
+| `MASTER_KEY` |     Sí      | Clave de 32 bytes codificada en base64, usada para cifrar las API keys |
 
 Puedes generar una `MASTER_KEY` válida con:
 

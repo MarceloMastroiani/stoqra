@@ -1,20 +1,21 @@
 import { Bot } from "grammy";
 
+import type { BotContext } from "./bot/context";
 import { envs } from "./config/envs";
 import { setUpRoutes } from "./routes/bot.routes";
-import type { BotContext } from "./bot/context";
+import { logger } from "./utils/logger";
 
 const bot = new Bot<BotContext>(envs.botToken);
 
 setUpRoutes(bot);
 
 bot.catch((err) => {
-  console.error(err.error);
-  void err.ctx.reply("Oops, something went wrong.");
+  logger.error({ err: err.error }, "bot middleware error");
+  void err.ctx.reply("Ups, algo salió mal.");
 });
 
 void bot.start({
-  onStart: (me) => console.log(`Bot @${me.username} is running...`),
+  onStart: (me) => logger.info({ username: me.username }, "bot started"),
 });
 
 process.once("SIGINT", () => bot.stop());
