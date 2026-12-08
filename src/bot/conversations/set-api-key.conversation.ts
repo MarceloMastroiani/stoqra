@@ -5,6 +5,7 @@ import { DEFAULT_MODEL, PROVIDERS, type Provider } from "../../config";
 import type { AgentService } from "../../services/agent.service";
 import type { CryptoService } from "../../services/crypto.service";
 import type { UserService } from "../../services/user.service";
+import { logger } from "../../utils/logger";
 import type { BotContext, ConversationContext } from "../context";
 
 const PROVIDER_CALLBACK_PREFIX = "provider:";
@@ -70,7 +71,11 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
       `Proveedor: ${provider}\n\nModelo por defecto: ${modelDefault}`,
     );
 
-    await providerCtx.reply(`Ingresá tu API key de ${provider}:`);
+    await providerCtx.reply(
+      `Ingresá tu API key de ${provider}:\n\n` +
+        "Recomendación: usá una key dedicada para el bot, así podés revocarla sin afectar otros usos.\n" +
+        "La guardo cifrada y borro tu mensaje apenas la recibo.",
+    );
     let keyCtx = await conversation.waitFor("message:text");
     while (!keyCtx.message.text.trim()) {
       await keyCtx.reply("La API Key no puede estar vacía. Escribila o /cancel para cancelar.");
@@ -79,7 +84,15 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
     const apiKey = keyCtx.message.text.trim();
 
     // No dejamos la API key visible en el chat.
-    await keyCtx.deleteMessage().catch(() => {});
+    try {
+      await keyCtx.deleteMessage();
+    } catch (error) {
+      logger.error({ err: error }, "failed to delete api key message");
+      await keyCtx.reply(
+        "⚠️ No pude borrar tu mensaje con la API key. Borralo a mano ahora mismo y revocá/rotá la key en tu proveedor; después volvé a configurarla con /setapikey. No guardé la key.",
+      );
+      return;
+    }
 
     const apiKeyEncrypted = await conversation.external(() => deps.cryptoService.encrypt(apiKey));
     await conversation.external(() =>
