@@ -32,7 +32,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 ## Cómo se usa
 
 1. Abre una conversación **privada** con el bot y envía `/start`.
-2. Envía `/setapikey` **por privado**, elige tu proveedor y pega tu API key. Usa una key dedicada para el bot: el bot borra tu mensaje del chat apenas lo recibe y, si el borrado falla, te avisa para que la revoques.
+2. Envía `/setapikey` **por privado**, elige tu proveedor y pega tu API key. El bot la verifica contra el proveedor antes de guardarla: si la rechaza, te pide otra; si no puede verificarla (error de red o del proveedor), te ofrece guardarla igual con `/guardar`. Usa una key dedicada para el bot: el mensaje se borra del chat apenas lo recibe y, si el borrado falla, te avisa para que la revoques.
 3. Escribe cualquier mensaje y el bot responderá usando tu modelo.
 
 ### Comandos
@@ -41,6 +41,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 | ------------ | ---------------------------------------------------------------------------- |
 | `/start`     | Saluda e indica cómo configurar el bot                                       |
 | `/setapikey` | Inicia la configuración de proveedor y API key (o la reemplaza si ya existe) |
+| `/guardar`   | Guarda la key aunque no se haya podido verificar con el proveedor            |
 | `/cancel`    | Cancela la configuración en curso                                            |
 
 ### Proveedores y modelos por defecto
@@ -124,6 +125,7 @@ Al iniciar correctamente verás en consola: `Bot @tu_bot is running...`. La base
 
 - Las API keys se cifran con **AES-256-GCM** (IV aleatorio y etiqueta de autenticación) antes de guardarse; nunca se almacenan en texto plano.
 - El mensaje con la API key se elimina del chat inmediatamente después de recibirlo.
+- Antes de guardar la key, el bot hace una llamada de solo lectura al proveedor (por ejemplo, listar modelos) para descartar keys inválidas. Esa llamada no envía mensajes ni contenido del usuario.
 - Las credenciales y el historial viven en `stoqra.db`, que está excluida del repositorio mediante `.gitignore`. Protege ese archivo y tu `.env`.
 - Ten en cuenta que, como cualquier mensaje de Telegram, la API key pasa por los servidores de Telegram al enviarla. Usa una key dedicada para el bot y revócala desde tu proveedor si sospechas que se expuso.
 - Configura tu API key **solo en chats privados**, nunca en grupos.

@@ -12,6 +12,7 @@ import type { Container } from "../../src/container";
 import { BotController } from "../../src/controllers/bot.controller";
 import { setUpRoutes } from "../../src/routes/bot.routes";
 import type { AgentService } from "../../src/services/agent.service";
+import type { ApiKeyValidationResult, ApiKeyValidator } from "../../src/services/api-key-validator";
 import type { CryptoService } from "../../src/services/crypto.service";
 import type { UserService } from "../../src/services/user.service";
 
@@ -55,7 +56,9 @@ type Harness = {
   calls: ApiCall[];
   createdUsers: CreatedUser[];
   invalidatedUsers: string[];
+  validatedKeys: { provider: string; apiKey: string }[];
   failDeleteMessage: () => void;
+  setValidationResult: (result: ApiKeyValidationResult) => void;
 };
 
 let updateId = 1;
@@ -121,8 +124,10 @@ function createHarness(): Harness {
   const calls: ApiCall[] = [];
   const createdUsers: CreatedUser[] = [];
   const invalidatedUsers: string[] = [];
+  const validatedKeys: { provider: string; apiKey: string }[] = [];
   let deleteMessageFails = false;
   let messageId = 1;
+  let validationResult: ApiKeyValidationResult = { status: "valid" };
 
   const userService = {
     getUser: async () => null,
@@ -146,6 +151,13 @@ function createHarness(): Harness {
     getResponse: async () => "respuesta simulada",
     invalidateUser: (userId: string) => {
       invalidatedUsers.push(userId);
+    },
+  };
+
+  const apiKeyValidator = {
+    validate: async (provider: string, apiKey: string) => {
+      validatedKeys.push({ provider, apiKey });
+      return validationResult;
     },
   };
 
@@ -186,6 +198,7 @@ function createHarness(): Harness {
 
   const container: Container = {
     agentService: agentService as unknown as AgentService,
+    apiKeyValidator: apiKeyValidator as unknown as ApiKeyValidator,
     botController: new BotController(agentService as unknown as AgentService),
     cryptoService: cryptoService as unknown as CryptoService,
     userService: userService as unknown as UserService,
@@ -198,8 +211,12 @@ function createHarness(): Harness {
     calls,
     createdUsers,
     invalidatedUsers,
+    validatedKeys,
     failDeleteMessage: () => {
       deleteMessageFails = true;
+    },
+    setValidationResult: (result) => {
+      validationResult = result;
     },
   };
 }
@@ -342,6 +359,79 @@ describe("conversación /setapikey", () => {
 
     expect(hasText(harness.calls, "no puede tener espacios")).toBe(true);
     expect(hasText(harness.calls, "demasiado corta")).toBe(true);
+    expect(harness.createdUsers).toHaveLength(1);
+    expect(harness.createdUsers[0]?.apiKeyEncrypted).toBe(`enc:${VALID_KEY}`);
+  });
+
+  test("una key rechazada por el proveedor no se guarda, se borra y permite reintentar", async () => {
+    const harness = createHarness();
+    harness.setValidationResult({ status: "invalid", detail: "HTTP 401" });
+
+    await startFlow(harness);
+    await selectProvider(harness);
+    await harness.bot.handleUpdate(textUpdate(VALID_KEY));
+
+    expect(harness.validatedKeys).toEqual([{ provider: "openai", apiKey: VALID_KEY }]);
+    expect(hasText(harness.calls, "rechazó esa API key")).toBe(true);
+    expect(harness.createdUsers).toHaveLength(0);
+    expect(harness.calls.filter((call) => call.method === "deleteMessage")).toHaveLength(1);
+
+    harness.setValidationResult({ status: "valid" });
+    await harness.bot.handleUpdate(textUpdate("sk-otra-key-1234567890"));
+
+    expect(harness.createdUsers).toHaveLength(1);
+    expect(harness.createdUsers[0]?.apiKeyEncrypted).toBe("enc:sk-otra-key-1234567890");
+  });
+
+  test("una key no verificable pide confirmación y /guardar la guarda", async () => {
+    const harness = createHarness();
+    harness.setValidationResult({ status: "unverified", detail: "timeout" });
+
+    await startFlow(harness);
+    await selectProvider(harness);
+    await harness.bot.handleUpdate(textUpdate(VALID_KEY));
+
+    expect(hasText(harness.calls, "No pude verificar la API key")).toBe(true);
+    expect(hasText(harness.calls, "/guardar")).toBe(true);
+    expect(harness.createdUsers).toHaveLength(0);
+
+    await harness.bot.handleUpdate(textUpdate("/guardar"));
+
+    expect(harness.createdUsers).toHaveLength(1);
+    expect(harness.createdUsers[0]?.apiKeyEncrypted).toBe(`enc:${VALID_KEY}`);
+  });
+
+  test("una key no verificable se descarta cuando el usuario manda otra", async () => {
+    const harness = createHarness();
+    harness.setValidationResult({ status: "unverified", detail: "HTTP 500" });
+
+    await startFlow(harness);
+    await selectProvider(harness);
+    await harness.bot.handleUpdate(textUpdate(VALID_KEY));
+
+    expect(hasText(harness.calls, "No pude verificar la API key")).toBe(true);
+
+    harness.setValidationResult({ status: "valid" });
+    await harness.bot.handleUpdate(textUpdate("sk-otra-key-1234567890"));
+
+    expect(harness.createdUsers).toHaveLength(1);
+    expect(harness.createdUsers[0]?.apiKeyEncrypted).toBe("enc:sk-otra-key-1234567890");
+  });
+
+  test("un comando tras una key no verificable no la guarda ni la descarta", async () => {
+    const harness = createHarness();
+    harness.setValidationResult({ status: "unverified", detail: "timeout" });
+
+    await startFlow(harness);
+    await selectProvider(harness);
+    await harness.bot.handleUpdate(textUpdate(VALID_KEY));
+    await harness.bot.handleUpdate(textUpdate("/start"));
+
+    expect(hasText(harness.calls, "Para guardar la key igual")).toBe(true);
+    expect(harness.createdUsers).toHaveLength(0);
+
+    await harness.bot.handleUpdate(textUpdate("/guardar"));
+
     expect(harness.createdUsers).toHaveLength(1);
     expect(harness.createdUsers[0]?.apiKeyEncrypted).toBe(`enc:${VALID_KEY}`);
   });
