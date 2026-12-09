@@ -7,10 +7,25 @@ import {
   SET_API_KEY_CONVERSATION,
   SET_API_KEY_TIMEOUT_MS,
 } from "../bot/conversations/set-api-key.conversation";
+import { createMessageLimitsMiddleware } from "../bot/middlewares/message-limits.middleware";
 import type { Container } from "../container";
 
-export const setUpRoutes = (bot: Bot<BotContext>, container: Container) => {
+type SetupLimits = {
+  rateLimitMaxMessages: number;
+  rateLimitWindowSeconds: number;
+  maxInputChars: number;
+};
+
+export const setUpRoutes = (bot: Bot<BotContext>, container: Container, limits: SetupLimits) => {
   const { agentService, apiKeyValidator, botController, cryptoService, userService } = container;
+
+  bot.use(
+    createMessageLimitsMiddleware({
+      maxMessages: limits.rateLimitMaxMessages,
+      windowMs: limits.rateLimitWindowSeconds * 1000,
+      maxInputChars: limits.maxInputChars,
+    }),
+  );
 
   // Las conversations se instalan antes de los handlers que las invocan.
   bot.use(conversations());

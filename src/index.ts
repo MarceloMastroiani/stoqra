@@ -17,7 +17,7 @@ const bot = new Bot<BotContext>(envs.botToken);
 // Esto también es necesario para que el plugin de conversations funcione bien.
 bot.use(sequentialize((ctx) => ctx.chat?.id.toString() ?? ctx.from?.id.toString()));
 
-setUpRoutes(bot, container);
+setUpRoutes(bot, container, envs);
 
 bot.catch((err) => {
   logger.error(
