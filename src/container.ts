@@ -4,6 +4,8 @@ import { BunSqliteSaver } from "./db/checkpointer";
 import { DatabaseService } from "./db/database";
 import { UserRepository } from "./repository/user.repository";
 import { AgentService } from "./services/agent.service";
+import { ApiKeyValidator } from "./services/api-key-validator";
+import { ChatModelFactory } from "./services/chat-model.factory";
 import { CryptoService } from "./services/crypto.service";
 import { UserService } from "./services/user.service";
 
@@ -12,6 +14,7 @@ const DEFAULT_DB_PATH = "stoqra.db";
 
 export type Container = {
   agentService: AgentService;
+  apiKeyValidator: ApiKeyValidator;
   botController: BotController;
   cryptoService: CryptoService;
   userService: UserService;
@@ -23,8 +26,10 @@ export function createContainer(envs: Envs): Container {
   const userRepository = new UserRepository(db);
   const userService = new UserService(userRepository);
   const checkpointer = new BunSqliteSaver(db.getRawDb());
-  const agentService = new AgentService(userService, cryptoService, checkpointer);
+  const chatModelFactory = new ChatModelFactory();
+  const apiKeyValidator = new ApiKeyValidator();
+  const agentService = new AgentService(userService, cryptoService, checkpointer, chatModelFactory);
   const botController = new BotController(agentService);
 
-  return { agentService, botController, cryptoService, userService };
+  return { agentService, apiKeyValidator, botController, cryptoService, userService };
 }

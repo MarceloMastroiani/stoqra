@@ -10,17 +10,20 @@ import {
 import type { Container } from "../container";
 
 export const setUpRoutes = (bot: Bot<BotContext>, container: Container) => {
-  const { agentService, botController, cryptoService, userService } = container;
+  const { agentService, apiKeyValidator, botController, cryptoService, userService } = container;
 
   // Las conversations se instalan antes de los handlers que las invocan.
   bot.use(conversations());
   bot.use(
     // Se instala la conversación de configuración de API key con un timeout
     // para que un flujo abandonado no quede abierto indefinidamente.
-    createConversation(createSetApiKeyConversation({ userService, cryptoService, agentService }), {
-      id: SET_API_KEY_CONVERSATION,
-      maxMillisecondsToWait: SET_API_KEY_TIMEOUT_MS,
-    }),
+    createConversation(
+      createSetApiKeyConversation({ userService, cryptoService, agentService, apiKeyValidator }),
+      {
+        id: SET_API_KEY_CONVERSATION,
+        maxMillisecondsToWait: SET_API_KEY_TIMEOUT_MS,
+      },
+    ),
   );
 
   // "/start"

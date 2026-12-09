@@ -1,15 +1,16 @@
-import { ChatOpenRouter } from "@langchain/openrouter";
 import { createAgent } from "langchain";
-import {
-  DEFAULT_MAX_TOKENS,
-  DEFAULT_MODEL,
-  DEFAULT_TEMPERATURE,
-  PROVIDER_BASE_URLS,
-  type Provider,
-} from "../config";
+import { isProvider, type Provider } from "../config";
 import type { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
 import { logger } from "../utils/logger";
+import { extractText } from "../utils/text";
+import {
+  agentErrorMessage,
+  classifyAgentError,
+  errorStackFrames,
+  extractHttpStatus,
+} from "./agent-error";
+import type { ChatModelFactory } from "./chat-model.factory";
 import type { CryptoService } from "./crypto.service";
 import type { UserService } from "./user.service";
 
@@ -24,9 +25,12 @@ export class AgentService {
     private readonly userService: UserService,
     private readonly cryptoService: CryptoService,
     private readonly checkpointer: BunSqliteSaver,
+    private readonly chatModelFactory: ChatModelFactory,
   ) {}
 
   async getResponse(message: string, sessionId: string, userId: string): Promise<string> {
+    let provider: string | undefined;
+
     try {
       const user = await this.userService.getUser(userId);
 
@@ -34,11 +38,13 @@ export class AgentService {
         return "⚠️ Todavía no configuraste tu API key. Usá /setapikey para agregarla.";
       }
 
-      if (!(user.provider in PROVIDER_BASE_URLS)) {
+      provider = user.provider;
+
+      if (!isProvider(user.provider)) {
         return `El proveedor "${user.provider}" no está soportado. Volvé a configurarlo con /setapikey.`;
       }
 
-      const agent = this.getOrCreateAgent(userId, user);
+      const agent = this.getOrCreateAgent(userId, user, user.provider);
 
       const config = {
         configurable: {
@@ -59,15 +65,27 @@ export class AgentService {
       );
 
       const lastMessage = result.messages[result.messages.length - 1];
+      const text = lastMessage && "content" in lastMessage ? extractText(lastMessage.content) : "";
 
-      if (lastMessage && "content" in lastMessage) {
-        return lastMessage.content as string;
-      }
+      if (text.trim()) return text;
 
       return "El agente no devolvió una respuesta.";
     } catch (error) {
-      logger.error({ err: error }, "agent request failed");
-      return "No pude procesar tu mensaje. Verificá tu API key con /setapikey.";
+      const errorType = classifyAgentError(error);
+
+      logger.error(
+        {
+          errorType,
+          errorName: error instanceof Error ? error.name : typeof error,
+          status: extractHttpStatus(error),
+          stack: errorStackFrames(error),
+          userId,
+          provider,
+        },
+        "agent request failed",
+      );
+
+      return agentErrorMessage(errorType);
     }
   }
 
@@ -76,28 +94,24 @@ export class AgentService {
     this.agents.delete(userId);
   }
 
-  private getOrCreateAgent(userId: string, user: UserRecord): Agent {
+  private getOrCreateAgent(userId: string, user: UserRecord, provider: Provider): Agent {
     const cached = this.agents.get(userId);
 
     if (cached) return cached;
 
-    const agent = this.buildAgent(user);
+    const agent = this.buildAgent(user, provider);
     this.agents.set(userId, agent);
 
     return agent;
   }
 
-  private buildAgent(user: UserRecord): Agent {
+  private buildAgent(user: UserRecord, provider: Provider): Agent {
     const apiKey = this.cryptoService.decrypt(user.api_key_encrypted);
-    const baseURL = PROVIDER_BASE_URLS[user.provider as Provider];
 
-    const model = new ChatOpenRouter({
-      model: user.model ?? DEFAULT_MODEL[user.provider as Provider],
+    const model = this.chatModelFactory.create({
+      provider,
+      model: user.model,
       apiKey,
-      baseURL,
-      temperature: DEFAULT_TEMPERATURE,
-      maxTokens: DEFAULT_MAX_TOKENS,
-      siteName: "Stoqra",
     });
 
     return createAgent({
