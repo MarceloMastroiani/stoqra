@@ -2,10 +2,11 @@ import { ChatOpenRouter } from "@langchain/openrouter";
 import { createAgent } from "langchain";
 import {
   DEFAULT_MAX_TOKENS,
-  DEFAULT_MODEL,
   DEFAULT_TEMPERATURE,
+  isProvider,
   PROVIDER_BASE_URLS,
   type Provider,
+  resolveModel,
 } from "../config";
 import type { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
@@ -34,11 +35,11 @@ export class AgentService {
         return "⚠️ Todavía no configuraste tu API key. Usá /setapikey para agregarla.";
       }
 
-      if (!(user.provider in PROVIDER_BASE_URLS)) {
+      if (!isProvider(user.provider)) {
         return `El proveedor "${user.provider}" no está soportado. Volvé a configurarlo con /setapikey.`;
       }
 
-      const agent = this.getOrCreateAgent(userId, user);
+      const agent = this.getOrCreateAgent(userId, user, user.provider);
 
       const config = {
         configurable: {
@@ -76,23 +77,23 @@ export class AgentService {
     this.agents.delete(userId);
   }
 
-  private getOrCreateAgent(userId: string, user: UserRecord): Agent {
+  private getOrCreateAgent(userId: string, user: UserRecord, provider: Provider): Agent {
     const cached = this.agents.get(userId);
 
     if (cached) return cached;
 
-    const agent = this.buildAgent(user);
+    const agent = this.buildAgent(user, provider);
     this.agents.set(userId, agent);
 
     return agent;
   }
 
-  private buildAgent(user: UserRecord): Agent {
+  private buildAgent(user: UserRecord, provider: Provider): Agent {
     const apiKey = this.cryptoService.decrypt(user.api_key_encrypted);
-    const baseURL = PROVIDER_BASE_URLS[user.provider as Provider];
+    const baseURL = PROVIDER_BASE_URLS[provider];
 
     const model = new ChatOpenRouter({
-      model: user.model ?? DEFAULT_MODEL[user.provider as Provider],
+      model: resolveModel(provider, user.model),
       apiKey,
       baseURL,
       temperature: DEFAULT_TEMPERATURE,

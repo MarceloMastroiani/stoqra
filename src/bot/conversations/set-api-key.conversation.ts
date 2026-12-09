@@ -1,7 +1,7 @@
 import type { Conversation } from "@grammyjs/conversations";
 import { InlineKeyboard } from "grammy";
 
-import { DEFAULT_MODEL, PROVIDERS, type Provider } from "../../config";
+import { DEFAULT_MODEL, isProvider, PROVIDERS, type Provider } from "../../config";
 import type { AgentService } from "../../services/agent.service";
 import type { CryptoService } from "../../services/crypto.service";
 import type { UserService } from "../../services/user.service";
@@ -60,10 +60,6 @@ export function validateApiKeyInput(rawText: string): ApiKeyValidation {
   }
 
   return { ok: true, value };
-}
-
-function isProvider(value: string): value is Provider {
-  return (PROVIDERS as readonly string[]).includes(value);
 }
 
 const FLOW_IN_PROGRESS_MESSAGE =
