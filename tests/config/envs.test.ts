@@ -1,0 +1,106 @@
+import { describe, expect, test } from "bun:test";
+
+import { EnvConfigError, loadEnvs, parseEnvs } from "../../src/config/envs";
+
+const VALID_KEY = Buffer.alloc(32, 7).toString("base64");
+const VALID_TOKEN = "123456:bot-token";
+
+function parseError(source: Record<string, string | undefined>): EnvConfigError {
+  try {
+    parseEnvs(source);
+  } catch (error) {
+    if (error instanceof EnvConfigError) return error;
+    throw error;
+  }
+
+  throw new Error("parseEnvs debía fallar");
+}
+
+describe("parseEnvs", () => {
+  test("mapea las variables válidas", () => {
+    expect(parseEnvs({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: VALID_KEY })).toEqual({
+      botToken: VALID_TOKEN,
+      masterKey: VALID_KEY,
+    });
+  });
+
+  test("rechaza BOT_TOKEN ausente", () => {
+    const error = parseError({ MASTER_KEY: VALID_KEY });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(["BOT_TOKEN"]);
+  });
+
+  test("rechaza BOT_TOKEN vacío", () => {
+    const error = parseError({ BOT_TOKEN: "", MASTER_KEY: VALID_KEY });
+
+    expect(error.issues).toContainEqual({
+      variable: "BOT_TOKEN",
+      message: "BOT_TOKEN es obligatorio",
+    });
+  });
+
+  test("rechaza MASTER_KEY que no decodifica a 32 bytes", () => {
+    const shortKey = Buffer.alloc(16, 7).toString("base64");
+    const error = parseError({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: shortKey });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(["MASTER_KEY"]);
+    expect(error.message).toContain("32 bytes");
+    expect(error.message).toContain("openssl rand -base64 32");
+  });
+
+  test("rechaza MASTER_KEY con caracteres que no son base64", () => {
+    const error = parseError({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: "*".repeat(44) });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(["MASTER_KEY"]);
+  });
+
+  test("reporta todas las variables inválidas juntas", () => {
+    const error = parseError({ BOT_TOKEN: "", MASTER_KEY: "no-es-base64!" });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(["BOT_TOKEN", "MASTER_KEY"]);
+  });
+
+  test("no incluye los valores en el mensaje de error", () => {
+    const error = parseError({
+      BOT_TOKEN: "token-super-secreto",
+      MASTER_KEY: "clave-super-secreta",
+    });
+
+    expect(error.message).not.toContain("token-super-secreto");
+    expect(error.message).not.toContain("clave-super-secreta");
+  });
+});
+
+describe("loadEnvs", () => {
+  test("devuelve las variables cuando son válidas", () => {
+    expect(loadEnvs({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: VALID_KEY })).toEqual({
+      botToken: VALID_TOKEN,
+      masterKey: VALID_KEY,
+    });
+  });
+
+  test("imprime los errores y sale con código 1", () => {
+    const printed: string[] = [];
+    let exitCode: number | undefined;
+
+    expect(() =>
+      loadEnvs(
+        { BOT_TOKEN: "", MASTER_KEY: "no-es-base64!" },
+        {
+          print: (message) => printed.push(message),
+          exit: (code): never => {
+            exitCode = code;
+            throw new Error("exit");
+          },
+        },
+      ),
+    ).toThrow("exit");
+
+    const output = printed.join("\n");
+
+    expect(exitCode).toBe(1);
+    expect(output).toContain("Configuración de entorno inválida");
+    expect(output).toContain("BOT_TOKEN");
+    expect(output).toContain("MASTER_KEY");
+  });
+});

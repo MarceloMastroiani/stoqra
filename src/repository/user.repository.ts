@@ -1,8 +1,7 @@
-import type { UserRecord } from "../db/database";
-import databaseService from "../db/database";
+import type { DatabaseService, UserRecord } from "../db/database";
 
 export class UserRepository {
-  constructor(private readonly db = databaseService) {}
+  constructor(private readonly db: DatabaseService) {}
 
   getUser(userId: string): UserRecord | null {
     return this.db.getUser(userId);
@@ -18,5 +17,3 @@ export class UserRepository {
     this.db.deleteUser(userId);
   }
 }
-
-export default new UserRepository();

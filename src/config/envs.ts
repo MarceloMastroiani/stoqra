@@ -1,14 +1,94 @@
-import "dotenv/config";
 import { z } from "zod";
 
+const MASTER_KEY_BYTES = 32;
+const MASTER_KEY_HINT = "Generala con: openssl rand -base64 32";
+
+type EnvSource = Record<string, string | undefined>;
+
+export type EnvIssue = {
+  variable: string;
+  message: string;
+};
+
+export type Envs = {
+  botToken: string;
+  masterKey: string;
+};
+
+function isMasterKey(value: string): boolean {
+  if (value.length % 4 !== 0) return false;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
+  return Buffer.from(value, "base64").length === MASTER_KEY_BYTES;
+}
+
 const envsSchema = z.object({
-  BOT_TOKEN: z.string(),
-  MASTER_KEY: z.string(),
+  BOT_TOKEN: z.string().min(1, "BOT_TOKEN es obligatorio"),
+  MASTER_KEY: z
+    .string()
+    .min(1, "MASTER_KEY es obligatoria")
+    .refine(
+      isMasterKey,
+      `MASTER_KEY debe ser una clave de ${MASTER_KEY_BYTES} bytes codificada en base64. ${MASTER_KEY_HINT}`,
+    ),
 });
 
-const envsVars = envsSchema.parse(process.env);
+function formatIssues(issues: EnvIssue[]): string {
+  const lines = issues.map((issue) => `  - ${issue.variable}: ${issue.message}`);
+  return ["Configuración de entorno inválida:", ...lines].join("\n");
+}
 
-export const envs = {
-  botToken: envsVars.BOT_TOKEN,
-  masterKey: envsVars.MASTER_KEY,
+export class EnvConfigError extends Error {
+  readonly issues: EnvIssue[];
+
+  constructor(issues: EnvIssue[]) {
+    super(formatIssues(issues));
+    this.name = "EnvConfigError";
+    this.issues = issues;
+  }
+}
+
+/**
+ * Valida y normaliza las variables de entorno sin tocar `process`.
+ * Lanza `EnvConfigError` con un mensaje legible por variable (nunca con los valores).
+ */
+export function parseEnvs(source: EnvSource): Envs {
+  const result = envsSchema.safeParse(source);
+
+  if (!result.success) {
+    const issues: EnvIssue[] = result.error.issues.map((issue) => ({
+      variable: issue.path.join(".") || "desconocida",
+      message: issue.message,
+    }));
+    throw new EnvConfigError(issues);
+  }
+
+  return {
+    botToken: result.data.BOT_TOKEN,
+    masterKey: result.data.MASTER_KEY,
+  };
+}
+
+type LoadEnvsDeps = {
+  print?: (message: string) => void;
+  exit?: (code: number) => never;
 };
+
+/**
+ * Punto de entrada para la app: imprime los errores y termina el proceso.
+ * `print` y `exit` son inyectables para poder testear el camino de error.
+ */
+export function loadEnvs(source: EnvSource = process.env, deps: LoadEnvsDeps = {}): Envs {
+  const print = deps.print ?? ((message: string) => process.stderr.write(`${message}\n`));
+  const exit = deps.exit ?? ((code: number): never => process.exit(code));
+
+  try {
+    return parseEnvs(source);
+  } catch (error) {
+    const message =
+      error instanceof EnvConfigError
+        ? error.message
+        : "No se pudo leer la configuración de entorno.";
+    print(message);
+    return exit(1);
+  }
+}

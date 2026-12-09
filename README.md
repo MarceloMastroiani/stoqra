@@ -7,6 +7,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/MarceloMastroiani/stoqra/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MarceloMastroiani/stoqra/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://bun.com"><img alt="Bun" src="https://img.shields.io/badge/runtime-Bun-black"></a>
   <a href="https://grammy.dev"><img alt="grammY" src="https://img.shields.io/badge/bot-grammY-blue"></a>
   <a href="./LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green"></a>
@@ -31,7 +32,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 ## Cómo se usa
 
 1. Abre una conversación **privada** con el bot y envía `/start`.
-2. Envía `/setapikey`, elige tu proveedor y pega tu API key. El bot borra tu mensaje del chat apenas lo recibe.
+2. Envía `/setapikey` **por privado**, elige tu proveedor y pega tu API key. Usa una key dedicada para el bot: el bot borra tu mensaje del chat apenas lo recibe y, si el borrado falla, te avisa para que la revoques.
 3. Escribe cualquier mensaje y el bot responderá usando tu modelo.
 
 ### Comandos

@@ -1,13 +1,24 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { envs } from "../config/envs";
 
 const ALGORITHM = "aes-256-gcm";
-const KEY = Buffer.from(envs.masterKey, "base64");
+const KEY_BYTES = 32;
 
 export class CryptoService {
+  private readonly key: Buffer;
+
+  constructor(masterKeyBase64: string) {
+    const key = Buffer.from(masterKeyBase64, "base64");
+
+    if (key.length !== KEY_BYTES) {
+      throw new Error(`MASTER_KEY must decode to exactly ${KEY_BYTES} bytes`);
+    }
+
+    this.key = key;
+  }
+
   encrypt(plainText: string): string {
     const iv = randomBytes(12);
-    const cipher = createCipheriv(ALGORITHM, KEY, iv);
+    const cipher = createCipheriv(ALGORITHM, this.key, iv);
 
     const encrypted = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()]);
 
@@ -23,7 +34,7 @@ export class CryptoService {
     const authTag = data.subarray(12, 28);
     const encrypted = data.subarray(28);
 
-    const decipher = createDecipheriv(ALGORITHM, KEY, iv);
+    const decipher = createDecipheriv(ALGORITHM, this.key, iv);
     decipher.setAuthTag(authTag);
 
     const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
@@ -31,5 +42,3 @@ export class CryptoService {
     return decrypted.toString("utf8");
   }
 }
-
-export default new CryptoService();

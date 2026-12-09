@@ -9,11 +9,11 @@ export interface UserRecord {
   updated_at: string;
 }
 
-class DatabaseService {
+export class DatabaseService {
   private db: Database;
 
-  constructor() {
-    this.db = new Database("stoqra.db");
+  constructor(path: string) {
+    this.db = new Database(path);
 
     this.db.run(`
       CREATE TABLE IF NOT EXISTS users (
@@ -57,5 +57,3 @@ class DatabaseService {
     this.db.run("DELETE FROM users WHERE user_id = ?", [userId]);
   }
 }
-
-export default new DatabaseService();
