@@ -4,6 +4,7 @@ import { BunSqliteSaver } from "./db/checkpointer";
 import { DatabaseService } from "./db/database";
 import { UserRepository } from "./repository/user.repository";
 import { AgentService } from "./services/agent.service";
+import { ChatModelFactory } from "./services/chat-model.factory";
 import { CryptoService } from "./services/crypto.service";
 import { UserService } from "./services/user.service";
 
@@ -23,7 +24,8 @@ export function createContainer(envs: Envs): Container {
   const userRepository = new UserRepository(db);
   const userService = new UserService(userRepository);
   const checkpointer = new BunSqliteSaver(db.getRawDb());
-  const agentService = new AgentService(userService, cryptoService, checkpointer);
+  const chatModelFactory = new ChatModelFactory();
+  const agentService = new AgentService(userService, cryptoService, checkpointer, chatModelFactory);
   const botController = new BotController(agentService);
 
   return { agentService, botController, cryptoService, userService };

@@ -1,16 +1,9 @@
-import { ChatOpenRouter } from "@langchain/openrouter";
 import { createAgent } from "langchain";
-import {
-  DEFAULT_MAX_TOKENS,
-  DEFAULT_TEMPERATURE,
-  isProvider,
-  PROVIDER_BASE_URLS,
-  type Provider,
-  resolveModel,
-} from "../config";
+import { isProvider, type Provider } from "../config";
 import type { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
 import { logger } from "../utils/logger";
+import type { ChatModelFactory } from "./chat-model.factory";
 import type { CryptoService } from "./crypto.service";
 import type { UserService } from "./user.service";
 
@@ -25,6 +18,7 @@ export class AgentService {
     private readonly userService: UserService,
     private readonly cryptoService: CryptoService,
     private readonly checkpointer: BunSqliteSaver,
+    private readonly chatModelFactory: ChatModelFactory,
   ) {}
 
   async getResponse(message: string, sessionId: string, userId: string): Promise<string> {
@@ -90,15 +84,11 @@ export class AgentService {
 
   private buildAgent(user: UserRecord, provider: Provider): Agent {
     const apiKey = this.cryptoService.decrypt(user.api_key_encrypted);
-    const baseURL = PROVIDER_BASE_URLS[provider];
 
-    const model = new ChatOpenRouter({
-      model: resolveModel(provider, user.model),
+    const model = this.chatModelFactory.create({
+      provider,
+      model: user.model,
       apiKey,
-      baseURL,
-      temperature: DEFAULT_TEMPERATURE,
-      maxTokens: DEFAULT_MAX_TOKENS,
-      siteName: "Stoqra",
     });
 
     return createAgent({

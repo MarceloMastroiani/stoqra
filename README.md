@@ -56,6 +56,21 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 
 Los modelos por defecto y los parámetros (`temperature: 0`, `maxTokens: 1024`) se definen en [`src/config/index.ts`](./src/config/index.ts).
 
+### Estado de verificación de proveedores
+
+Los seis proveedores usan `ChatOpenRouter` apuntando al `baseURL` de cada uno. Los headers de atribución de OpenRouter (`X-Title` y `HTTP-Referer`) solo se envían cuando el proveedor es `openrouter`.
+
+| Proveedor    | Mensaje simple     | Key inválida       | Notas                                                       |
+| ------------ | ------------------ | ------------------ | ----------------------------------------------------------- |
+| `openai`     | ⏳ Smoke pendiente | ⏳ Smoke pendiente | API compatible con OpenAI                                   |
+| `anthropic`  | ⏳ Smoke pendiente | ⏳ Smoke pendiente | Usa la capa de compatibilidad OpenAI de Anthropic en `/v1/` |
+| `openrouter` | ⏳ Smoke pendiente | ⏳ Smoke pendiente | Proveedor nativo                                            |
+| `google`     | ⏳ Smoke pendiente | ⏳ Smoke pendiente | Usa el endpoint compatible con OpenAI de Gemini             |
+| `groq`       | ⏳ Smoke pendiente | ⏳ Smoke pendiente | API compatible con OpenAI                                   |
+| `deepseek`   | ⏳ Smoke pendiente | ⏳ Smoke pendiente | API compatible con OpenAI                                   |
+
+> La tabla se completa con el smoke manual usando una key real de cada proveedor. Si alguno falla, se migra a su paquete oficial (`@langchain/anthropic`, `@langchain/google-genai`) o se quita de la lista; hasta entonces no se declara soporte verificado.
+
 ## Puesta en marcha
 
 ### Requisitos
