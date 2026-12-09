@@ -2,12 +2,23 @@ import type { Context, Filter } from "grammy";
 
 import type { AgentService } from "../services/agent.service";
 import { logger } from "../utils/logger";
+import { splitMessage } from "../utils/text";
 
 type TextContext = Filter<Context, "message:text">;
 type DocumentContext = Filter<Context, "message:document">;
 
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
+}
+
+type ReplyContext = {
+  reply(text: string): Promise<unknown>;
+};
+
+async function sendLong(ctx: ReplyContext, text: string): Promise<void> {
+  for (const chunk of splitMessage(text)) {
+    await ctx.reply(chunk);
+  }
 }
 
 export class BotController {
@@ -45,7 +56,7 @@ export class BotController {
       const sessionId = `${userId}-${chatId}`;
 
       const response = await this.agentService.getResponse(message, sessionId, userId);
-      await ctx.reply(response);
+      await sendLong(ctx, response);
     } catch (error) {
       logger.error(
         { errorName: errorName(error), userId, chatId },

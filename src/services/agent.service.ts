@@ -3,6 +3,7 @@ import { isProvider, type Provider } from "../config";
 import type { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
 import { logger } from "../utils/logger";
+import { extractText } from "../utils/text";
 import {
   agentErrorMessage,
   classifyAgentError,
@@ -64,10 +65,9 @@ export class AgentService {
       );
 
       const lastMessage = result.messages[result.messages.length - 1];
+      const text = lastMessage && "content" in lastMessage ? extractText(lastMessage.content) : "";
 
-      if (lastMessage && "content" in lastMessage) {
-        return lastMessage.content as string;
-      }
+      if (text.trim()) return text;
 
       return "El agente no devolvió una respuesta.";
     } catch (error) {

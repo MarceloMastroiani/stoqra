@@ -44,6 +44,10 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 | `/guardar`   | Guarda la key aunque no se haya podido verificar con el proveedor            |
 | `/cancel`    | Cancela la configuración en curso                                            |
 
+### Formato de las respuestas
+
+Las respuestas se envían como **texto plano** (sin `parse_mode`), para no romper el mensaje cuando el modelo devuelve Markdown, código o caracteres especiales. Si una respuesta supera los 4096 caracteres que acepta Telegram, se divide automáticamente en varios mensajes, cortando primero en párrafos y luego en líneas o espacios.
+
 ### Proveedores y modelos por defecto
 
 | Proveedor    | Modelo por defecto        |
