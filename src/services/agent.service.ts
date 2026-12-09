@@ -12,6 +12,7 @@ import {
 } from "./agent-error";
 import type { ChatModelFactory } from "./chat-model.factory";
 import type { CryptoService } from "./crypto.service";
+import { createHistoryLimitMiddleware } from "./history-limit.middleware";
 import type { UserService } from "./user.service";
 
 type Agent = ReturnType<typeof createAgent>;
@@ -26,6 +27,7 @@ export class AgentService {
     private readonly cryptoService: CryptoService,
     private readonly checkpointer: BunSqliteSaver,
     private readonly chatModelFactory: ChatModelFactory,
+    private readonly historyMaxMessages = 20,
   ) {}
 
   async getResponse(message: string, sessionId: string, userId: string): Promise<string> {
@@ -119,6 +121,7 @@ export class AgentService {
       tools: [],
       checkpointer: this.checkpointer,
       systemPrompt: "You are a helpful assistant.",
+      middleware: [createHistoryLimitMiddleware(this.historyMaxMessages)],
     });
   }
 }

@@ -43,14 +43,18 @@ function factoryFor(model: RecordingChatModel): ChatModelFactory {
   return { create: () => model } as unknown as ChatModelFactory;
 }
 
-function createService(userRecord: UserRecord | null, factory: ChatModelFactory): AgentService {
+function createService(
+  userRecord: UserRecord | null,
+  factory: ChatModelFactory,
+  historyMaxMessages?: number,
+): AgentService {
   const userService = { getUser: async () => userRecord } as unknown as UserService;
   const cryptoService = {
     decrypt: (value: string) => value.replace(/^enc:/, ""),
   } as unknown as CryptoService;
   const checkpointer = new BunSqliteSaver(new Database(":memory:"));
 
-  return new AgentService(userService, cryptoService, checkpointer, factory);
+  return new AgentService(userService, cryptoService, checkpointer, factory, historyMaxMessages);
 }
 
 function messageText(message: BaseMessage): string {
@@ -122,6 +126,23 @@ describe("AgentService", () => {
     const texts = secondMessages.map(messageText);
 
     expect(texts).toContain("hola");
+    expect(texts).not.toContain("uno");
+  });
+
+  test("recorta el historial enviado al modelo al límite configurado", async () => {
+    const model = new RecordingChatModel({ responses: ["r1", "r2", "r3"] });
+    const service = createService(user(), factoryFor(model), 4);
+
+    await service.getResponse("uno", "u1-chat-1", "u1");
+    await service.getResponse("dos", "u1-chat-1", "u1");
+    await service.getResponse("tres", "u1-chat-1", "u1");
+
+    const lastCall = model.calls[2] ?? [];
+    const history = lastCall.filter((message) => message.getType() !== "system");
+    const texts = history.map(messageText);
+
+    expect(history.length).toBeLessThanOrEqual(4);
+    expect(texts[texts.length - 1]).toBe("tres");
     expect(texts).not.toContain("uno");
   });
 

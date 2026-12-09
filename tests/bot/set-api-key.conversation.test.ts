@@ -204,7 +204,11 @@ function createHarness(): Harness {
     userService: userService as unknown as UserService,
   };
 
-  setUpRoutes(bot, container);
+  setUpRoutes(bot, container, {
+    rateLimitMaxMessages: 100,
+    rateLimitWindowSeconds: 60,
+    maxInputChars: 4096,
+  });
 
   return {
     bot,

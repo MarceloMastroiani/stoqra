@@ -25,10 +25,18 @@ export function createContainer(envs: Envs): Container {
   const cryptoService = new CryptoService(envs.masterKey);
   const userRepository = new UserRepository(db);
   const userService = new UserService(userRepository);
-  const checkpointer = new BunSqliteSaver(db.getRawDb());
+  const checkpointer = new BunSqliteSaver(db.getRawDb(), {
+    checkpointsKeep: envs.checkpointsKeep,
+  });
   const chatModelFactory = new ChatModelFactory();
   const apiKeyValidator = new ApiKeyValidator();
-  const agentService = new AgentService(userService, cryptoService, checkpointer, chatModelFactory);
+  const agentService = new AgentService(
+    userService,
+    cryptoService,
+    checkpointer,
+    chatModelFactory,
+    envs.historyMaxMessages,
+  );
   const botController = new BotController(agentService);
 
   return { agentService, apiKeyValidator, botController, cryptoService, userService };
