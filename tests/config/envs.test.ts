@@ -1,9 +1,22 @@
 import { describe, expect, test } from "bun:test";
 
-import { EnvConfigError, loadEnvs, parseEnvs } from "../../src/config/envs";
+import { EnvConfigError, type Envs, loadEnvs, parseEnvs } from "../../src/config/envs";
 
 const VALID_KEY = Buffer.alloc(32, 7).toString("base64");
 const VALID_TOKEN = "123456:bot-token";
+
+function expectedEnvs(overrides: Partial<Envs> = {}): Envs {
+  return {
+    botToken: VALID_TOKEN,
+    masterKey: VALID_KEY,
+    historyMaxMessages: 20,
+    checkpointsKeep: 200,
+    rateLimitMaxMessages: 10,
+    rateLimitWindowSeconds: 60,
+    maxInputChars: 4000,
+    ...overrides,
+  };
+}
 
 function parseError(source: Record<string, string | undefined>): EnvConfigError {
   try {
@@ -18,10 +31,59 @@ function parseError(source: Record<string, string | undefined>): EnvConfigError 
 
 describe("parseEnvs", () => {
   test("mapea las variables válidas", () => {
-    expect(parseEnvs({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: VALID_KEY })).toEqual({
-      botToken: VALID_TOKEN,
-      masterKey: VALID_KEY,
+    expect(parseEnvs({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: VALID_KEY })).toEqual(expectedEnvs());
+  });
+
+  test("usa los valores por defecto de historial, checkpoints y límites", () => {
+    const envs = parseEnvs({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: VALID_KEY });
+
+    expect(envs.historyMaxMessages).toBe(20);
+    expect(envs.checkpointsKeep).toBe(200);
+    expect(envs.rateLimitMaxMessages).toBe(10);
+    expect(envs.rateLimitWindowSeconds).toBe(60);
+    expect(envs.maxInputChars).toBe(4000);
+  });
+
+  test("acepta límites configurados por variables de entorno", () => {
+    expect(
+      parseEnvs({
+        BOT_TOKEN: VALID_TOKEN,
+        MASTER_KEY: VALID_KEY,
+        HISTORY_MAX_MESSAGES: "8",
+        CHECKPOINTS_KEEP: "50",
+        RATE_LIMIT_MAX_MESSAGES: "3",
+        RATE_LIMIT_WINDOW_SECONDS: "30",
+        MAX_INPUT_CHARS: "1500",
+      }),
+    ).toEqual(
+      expectedEnvs({
+        historyMaxMessages: 8,
+        checkpointsKeep: 50,
+        rateLimitMaxMessages: 3,
+        rateLimitWindowSeconds: 30,
+        maxInputChars: 1500,
+      }),
+    );
+  });
+
+  test("rechaza límites que no son enteros positivos", () => {
+    const error = parseError({
+      BOT_TOKEN: VALID_TOKEN,
+      MASTER_KEY: VALID_KEY,
+      HISTORY_MAX_MESSAGES: "0",
+      CHECKPOINTS_KEEP: "-1",
+      RATE_LIMIT_MAX_MESSAGES: "2.5",
+      RATE_LIMIT_WINDOW_SECONDS: "abc",
+      MAX_INPUT_CHARS: "",
     });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual([
+      "HISTORY_MAX_MESSAGES",
+      "CHECKPOINTS_KEEP",
+      "RATE_LIMIT_MAX_MESSAGES",
+      "RATE_LIMIT_WINDOW_SECONDS",
+      "MAX_INPUT_CHARS",
+    ]);
   });
 
   test("rechaza BOT_TOKEN ausente", () => {
@@ -73,10 +135,7 @@ describe("parseEnvs", () => {
 
 describe("loadEnvs", () => {
   test("devuelve las variables cuando son válidas", () => {
-    expect(loadEnvs({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: VALID_KEY })).toEqual({
-      botToken: VALID_TOKEN,
-      masterKey: VALID_KEY,
-    });
+    expect(loadEnvs({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: VALID_KEY })).toEqual(expectedEnvs());
   });
 
   test("imprime los errores y sale con código 1", () => {

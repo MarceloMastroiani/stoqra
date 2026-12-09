@@ -13,6 +13,11 @@ export type EnvIssue = {
 export type Envs = {
   botToken: string;
   masterKey: string;
+  historyMaxMessages: number;
+  checkpointsKeep: number;
+  rateLimitMaxMessages: number;
+  rateLimitWindowSeconds: number;
+  maxInputChars: number;
 };
 
 function isMasterKey(value: string): boolean {
@@ -30,6 +35,11 @@ const envsSchema = z.object({
       isMasterKey,
       `MASTER_KEY debe ser una clave de ${MASTER_KEY_BYTES} bytes codificada en base64. ${MASTER_KEY_HINT}`,
     ),
+  HISTORY_MAX_MESSAGES: z.coerce.number().int().positive().default(20),
+  CHECKPOINTS_KEEP: z.coerce.number().int().positive().default(200),
+  RATE_LIMIT_MAX_MESSAGES: z.coerce.number().int().positive().default(10),
+  RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+  MAX_INPUT_CHARS: z.coerce.number().int().positive().default(4000),
 });
 
 function formatIssues(issues: EnvIssue[]): string {
@@ -65,6 +75,11 @@ export function parseEnvs(source: EnvSource): Envs {
   return {
     botToken: result.data.BOT_TOKEN,
     masterKey: result.data.MASTER_KEY,
+    historyMaxMessages: result.data.HISTORY_MAX_MESSAGES,
+    checkpointsKeep: result.data.CHECKPOINTS_KEEP,
+    rateLimitMaxMessages: result.data.RATE_LIMIT_MAX_MESSAGES,
+    rateLimitWindowSeconds: result.data.RATE_LIMIT_WINDOW_SECONDS,
+    maxInputChars: result.data.MAX_INPUT_CHARS,
   };
 }
 

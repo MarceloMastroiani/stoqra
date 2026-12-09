@@ -26,6 +26,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 - **Multi-proveedor:** OpenAI, Anthropic, OpenRouter, Google, Groq y DeepSeek.
 - **Tu propia API key:** se configura desde el chat con `/setapikey` y se guarda cifrada (AES-256-GCM).
 - **Memoria persistente:** el historial de cada conversación se guarda en SQLite y sobrevive a los reinicios.
+- **Atención en paralelo:** los usuarios se atienden concurrentemente y los mensajes de un mismo chat se procesan en orden.
 - **Configuración guiada:** selección del proveedor con botones y cancelación en cualquier momento con `/cancel`.
 - **Agente extensible:** construido sobre LangChain y LangGraph, listo para sumar herramientas.
 
@@ -98,12 +99,25 @@ Crea un archivo `.env` en la raíz del proyecto:
 ```env
 BOT_TOKEN=tu_token_de_botfather
 MASTER_KEY=tu_clave_en_base64
+# Opcionales
+HISTORY_MAX_MESSAGES=20
+CHECKPOINTS_KEEP=200
+RATE_LIMIT_MAX_MESSAGES=10
+RATE_LIMIT_WINDOW_SECONDS=60
+MAX_INPUT_CHARS=4000
 ```
 
-| Variable     | Obligatoria | Descripción                                                            |
-| ------------ | :---------: | ---------------------------------------------------------------------- |
-| `BOT_TOKEN`  |     Sí      | Token del bot, entregado por @BotFather                                |
-| `MASTER_KEY` |     Sí      | Clave de 32 bytes codificada en base64, usada para cifrar las API keys |
+| Variable                    | Obligatoria | Descripción                                                                |
+| --------------------------- | :---------: | -------------------------------------------------------------------------- |
+| `BOT_TOKEN`                 |     Sí      | Token del bot, entregado por @BotFather                                    |
+| `MASTER_KEY`                |     Sí      | Clave de 32 bytes codificada en base64, usada para cifrar las API keys     |
+| `HISTORY_MAX_MESSAGES`      |     No      | Máximo de mensajes de historial que se envían al modelo (por defecto `20`) |
+| `CHECKPOINTS_KEEP`          |     No      | Checkpoints que se conservan por conversación (por defecto `200`)          |
+| `RATE_LIMIT_MAX_MESSAGES`   |     No      | Mensajes aceptados por usuario dentro de la ventana (por defecto `10`)     |
+| `RATE_LIMIT_WINDOW_SECONDS` |     No      | Ventana del rate limit en segundos (por defecto `60`)                      |
+| `MAX_INPUT_CHARS`           |     No      | Largo máximo de un mensaje de texto (por defecto `4000`)                   |
+
+El historial se recorta antes de cada llamada al modelo y los checkpoints más viejos se podan automáticamente al guardar uno nuevo, para que `stoqra.db` no crezca sin control.
 
 Puedes generar una `MASTER_KEY` válida con:
 
@@ -133,6 +147,7 @@ Al iniciar correctamente verás en consola: `Bot @tu_bot is running...`. La base
 - Las credenciales y el historial viven en `stoqra.db`, que está excluida del repositorio mediante `.gitignore`. Protege ese archivo y tu `.env`.
 - Ten en cuenta que, como cualquier mensaje de Telegram, la API key pasa por los servidores de Telegram al enviarla. Usa una key dedicada para el bot y revócala desde tu proveedor si sospechas que se expuso.
 - Configura tu API key **solo en chats privados**, nunca en grupos.
+- Cada usuario tiene un límite de mensajes por ventana y un largo máximo de entrada, configurables por entorno. Los mensajes que superan el límite no llegan al modelo.
 
 ## Cómo funciona
 

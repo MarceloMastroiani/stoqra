@@ -1,5 +1,6 @@
 import "dotenv/config";
 
+import { run, sequentialize } from "@grammyjs/runner";
 import { Bot } from "grammy";
 
 import type { BotContext } from "./bot/context";
@@ -12,16 +13,37 @@ const envs = loadEnvs();
 const container = createContainer(envs);
 const bot = new Bot<BotContext>(envs.botToken);
 
-setUpRoutes(bot, container);
+// El runner procesa updates en paralelo, pero cada chat mantiene su orden.
+// Esto también es necesario para que el plugin de conversations funcione bien.
+bot.use(sequentialize((ctx) => ctx.chat?.id.toString() ?? ctx.from?.id.toString()));
+
+setUpRoutes(bot, container, envs);
 
 bot.catch((err) => {
-  logger.error({ err: err.error }, "bot middleware error");
-  void err.ctx.reply("Ups, algo salió mal.");
+  logger.error(
+    {
+      errorName: err.error instanceof Error ? err.error.name : typeof err.error,
+      userId: err.ctx.from?.id.toString(),
+      chatId: err.ctx.chat?.id.toString(),
+    },
+    "bot middleware error",
+  );
+
+  void err.ctx.reply("Ups, algo salió mal.").catch(() => undefined);
 });
 
-void bot.start({
-  onStart: (me) => logger.info({ username: me.username }, "bot started"),
-});
+await bot.init();
+logger.info({ username: bot.botInfo.username }, "bot started");
 
-process.once("SIGINT", () => bot.stop());
-process.once("SIGTERM", () => bot.stop());
+const runner = run(bot);
+
+async function shutdown(signal: string): Promise<void> {
+  if (!runner.isRunning()) return;
+
+  logger.info({ signal }, "stopping bot");
+  await runner.stop();
+  logger.info("bot stopped");
+}
+
+process.once("SIGINT", () => void shutdown("SIGINT"));
+process.once("SIGTERM", () => void shutdown("SIGTERM"));

@@ -152,6 +152,26 @@ describe("BunSqliteSaver", () => {
     expect(before).toEqual(["0002", "0001"]);
   });
 
+  test("conserva solo los últimos checkpoints configurados y limpia writes huérfanos", async () => {
+    const db = new Database(":memory:");
+    const limited = new BunSqliteSaver(db, { checkpointsKeep: 3 });
+
+    for (let index = 1; index <= 5; index++) {
+      const id = String(index).padStart(4, "0");
+      await limited.put(config("thread-1"), checkpoint(id), metadata(index));
+      await limited.putWrites(config("thread-1", id), [["messages", [id]]], `task-${index}`);
+    }
+
+    expect(await collectIds(limited, config("thread-1"))).toEqual(["0005", "0004", "0003"]);
+    expect(await limited.getTuple(config("thread-1", "0001"))).toBeUndefined();
+
+    const writeRows = db
+      .query("SELECT DISTINCT checkpoint_id FROM writes ORDER BY checkpoint_id")
+      .all() as { checkpoint_id: string }[];
+
+    expect(writeRows.map((row) => row.checkpoint_id)).toEqual(["0003", "0004", "0005"]);
+  });
+
   test("deleteThread borra checkpoints y writes solo de ese thread", async () => {
     await saver.put(config("thread-1"), checkpoint("0001"), metadata(0));
     await saver.putWrites(config("thread-1", "0001"), [["messages", ["hola"]]], "task-1");
