@@ -3,6 +3,12 @@ import { isProvider, type Provider } from "../config";
 import type { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
 import { logger } from "../utils/logger";
+import {
+  agentErrorMessage,
+  classifyAgentError,
+  errorStackFrames,
+  extractHttpStatus,
+} from "./agent-error";
 import type { ChatModelFactory } from "./chat-model.factory";
 import type { CryptoService } from "./crypto.service";
 import type { UserService } from "./user.service";
@@ -22,12 +28,16 @@ export class AgentService {
   ) {}
 
   async getResponse(message: string, sessionId: string, userId: string): Promise<string> {
+    let provider: string | undefined;
+
     try {
       const user = await this.userService.getUser(userId);
 
       if (!user) {
         return "⚠️ Todavía no configuraste tu API key. Usá /setapikey para agregarla.";
       }
+
+      provider = user.provider;
 
       if (!isProvider(user.provider)) {
         return `El proveedor "${user.provider}" no está soportado. Volvé a configurarlo con /setapikey.`;
@@ -61,8 +71,21 @@ export class AgentService {
 
       return "El agente no devolvió una respuesta.";
     } catch (error) {
-      logger.error({ err: error }, "agent request failed");
-      return "No pude procesar tu mensaje. Verificá tu API key con /setapikey.";
+      const errorType = classifyAgentError(error);
+
+      logger.error(
+        {
+          errorType,
+          errorName: error instanceof Error ? error.name : typeof error,
+          status: extractHttpStatus(error),
+          stack: errorStackFrames(error),
+          userId,
+          provider,
+        },
+        "agent request failed",
+      );
+
+      return agentErrorMessage(errorType);
     }
   }
 

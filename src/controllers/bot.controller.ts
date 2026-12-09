@@ -6,33 +6,60 @@ import { logger } from "../utils/logger";
 type TextContext = Filter<Context, "message:text">;
 type DocumentContext = Filter<Context, "message:document">;
 
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
 export class BotController {
   constructor(private readonly agentService: AgentService) {}
 
   async handleDocument(ctx: DocumentContext) {
+    const userId = ctx.from?.id.toString();
+
     try {
-      return ctx.reply(ctx.message.document.file_name ?? "No pude leer el nombre del archivo.");
+      await ctx.reply(ctx.message.document.file_name ?? "No pude leer el nombre del archivo.");
     } catch (error) {
-      logger.error({ err: error }, "failed to handle document");
+      logger.error({ errorName: errorName(error), userId }, "failed to handle document");
+
+      try {
+        await ctx.reply("No pude procesar el archivo. Intentá de nuevo en un rato.");
+      } catch (replyError) {
+        logger.error(
+          { errorName: errorName(replyError), userId },
+          "failed to send document error reply",
+        );
+      }
     }
   }
 
   async message(ctx: TextContext) {
+    const userId = ctx.from?.id.toString();
+    const chatId = ctx.chat.id.toString();
+
     try {
       const message = ctx.message.text;
       if (!message.trim()) return;
 
-      const userId = ctx.from?.id.toString();
       if (!userId) return;
 
-      const chatId = ctx.chat.id.toString();
       const sessionId = `${userId}-${chatId}`;
 
       const response = await this.agentService.getResponse(message, sessionId, userId);
       await ctx.reply(response);
     } catch (error) {
-      logger.error({ err: error }, "failed to handle text message");
-      await ctx.reply("Algo salió mal. Intentá de nuevo en un rato.");
+      logger.error(
+        { errorName: errorName(error), userId, chatId },
+        "failed to handle text message",
+      );
+
+      try {
+        await ctx.reply("Algo salió mal. Intentá de nuevo en un rato.");
+      } catch (replyError) {
+        logger.error(
+          { errorName: errorName(replyError), userId, chatId },
+          "failed to send text error reply",
+        );
+      }
     }
   }
 
