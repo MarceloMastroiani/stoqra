@@ -10,10 +10,12 @@ import { BaseCheckpointSaver } from "@langchain/langgraph-checkpoint";
 
 export class BunSqliteSaver extends BaseCheckpointSaver {
   private db: Database;
+  private readonly checkpointsKeep: number;
 
-  constructor(db: Database) {
+  constructor(db: Database, options: { checkpointsKeep?: number } = {}) {
     super();
     this.db = db;
+    this.checkpointsKeep = options.checkpointsKeep ?? 200;
     this.setup();
   }
 
@@ -169,6 +171,8 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
       ],
     );
 
+    this.prune(threadId, checkpointNs);
+
     return {
       configurable: {
         thread_id: threadId,
@@ -197,9 +201,35 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
     }
   }
 
-  // Borrar una conversación entera
+  // Borra una conversación entera
   async deleteThread(threadId: string): Promise<void> {
     this.db.run(`DELETE FROM checkpoints WHERE thread_id = ?`, [threadId]);
     this.db.run(`DELETE FROM writes WHERE thread_id = ?`, [threadId]);
+  }
+
+  // Conserva solo los últimos `checkpointsKeep` checkpoints de cada thread y
+  // limpia los writes que quedaron huérfanos.
+  private prune(threadId: string, checkpointNs: string): void {
+    if (this.checkpointsKeep <= 0) return;
+
+    this.db.run(
+      `DELETE FROM checkpoints
+       WHERE thread_id = ? AND checkpoint_ns = ? AND checkpoint_id NOT IN (
+         SELECT checkpoint_id FROM checkpoints
+         WHERE thread_id = ? AND checkpoint_ns = ?
+         ORDER BY checkpoint_id DESC
+         LIMIT ?
+       )`,
+      [threadId, checkpointNs, threadId, checkpointNs, this.checkpointsKeep],
+    );
+
+    this.db.run(
+      `DELETE FROM writes
+       WHERE thread_id = ? AND checkpoint_ns = ? AND checkpoint_id NOT IN (
+         SELECT checkpoint_id FROM checkpoints
+         WHERE thread_id = ? AND checkpoint_ns = ?
+       )`,
+      [threadId, checkpointNs, threadId, checkpointNs],
+    );
   }
 }

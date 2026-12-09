@@ -98,12 +98,19 @@ Crea un archivo `.env` en la raíz del proyecto:
 ```env
 BOT_TOKEN=tu_token_de_botfather
 MASTER_KEY=tu_clave_en_base64
+# Opcionales
+HISTORY_MAX_MESSAGES=20
+CHECKPOINTS_KEEP=200
 ```
 
-| Variable     | Obligatoria | Descripción                                                            |
-| ------------ | :---------: | ---------------------------------------------------------------------- |
-| `BOT_TOKEN`  |     Sí      | Token del bot, entregado por @BotFather                                |
-| `MASTER_KEY` |     Sí      | Clave de 32 bytes codificada en base64, usada para cifrar las API keys |
+| Variable               | Obligatoria | Descripción                                                                 |
+| ---------------------- | :---------: | --------------------------------------------------------------------------- |
+| `BOT_TOKEN`            |     Sí      | Token del bot, entregado por @BotFather                                     |
+| `MASTER_KEY`           |     Sí      | Clave de 32 bytes codificada en base64, usada para cifrar las API keys      |
+| `HISTORY_MAX_MESSAGES` |     No      | Máximo de mensajes de historial que se envían al modelo (por defecto `20`)  |
+| `CHECKPOINTS_KEEP`     |     No      | Checkpoints que se conservan por conversación (por defecto `200`)           |
+
+El historial se recorta antes de cada llamada al modelo y los checkpoints más viejos se podan automáticamente al guardar uno nuevo, para que `stoqra.db` no crezca sin control.
 
 Puedes generar una `MASTER_KEY` válida con:
 
