@@ -12,9 +12,8 @@ import { SpreadsheetService } from "./services/spreadsheet.service";
 import { UserService } from "./services/user.service";
 import { UserDataService } from "./services/user-data.service";
 
-// Hasta #18 la ruta de la base es fija; después pasa a `envs.dbPath`.
-const DEFAULT_DB_PATH = "stoqra.db";
-
+// La ruta de la base se configura con DB_PATH; en producción apunta al volumen
+// persistente (por ejemplo /data/stoqra.db).
 export type Container = {
   agentService: AgentService;
   apiKeyValidator: ApiKeyValidator;
@@ -27,7 +26,7 @@ export type Container = {
 };
 
 export function createContainer(envs: Envs): Container {
-  const db = new DatabaseService(DEFAULT_DB_PATH);
+  const db = new DatabaseService(envs.dbPath);
   const cryptoService = new CryptoService(envs.masterKey);
   const userRepository = new UserRepository(db);
   const userService = new UserService(userRepository);

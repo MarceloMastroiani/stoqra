@@ -7,11 +7,18 @@ import type { BotContext } from "./bot/context";
 import { loadEnvs } from "./config/envs";
 import { createContainer } from "./container";
 import { setUpRoutes } from "./routes/bot.routes";
+import { BackupService } from "./services/backup.service";
 import { logger } from "./utils/logger";
 
 const envs = loadEnvs();
 const container = createContainer(envs);
 const bot = new Bot<BotContext>(envs.botToken);
+const backupService = new BackupService({
+  dbPath: envs.dbPath,
+  directory: envs.backupDir,
+  keep: envs.backupKeep,
+  intervalHours: envs.backupIntervalHours,
+});
 
 // El runner procesa updates en paralelo, pero cada chat mantiene su orden.
 // Esto también es necesario para que el plugin de conversations funcione bien.
@@ -45,13 +52,31 @@ try {
 
 logger.info({ username: bot.botInfo.username }, "bot started");
 
+backupService.start();
+
 const runner = run(bot);
+let shuttingDown = false;
 
 async function shutdown(signal: string): Promise<void> {
-  if (!runner.isRunning()) return;
+  if (shuttingDown) return;
+
+  shuttingDown = true;
+  backupService.stop();
 
   logger.info({ signal }, "stopping bot");
-  await runner.stop();
+
+  if (runner.isRunning()) await runner.stop();
+
+  try {
+    const file = await backupService.backupNow();
+    logger.info({ file }, "final database backup created");
+  } catch (error) {
+    logger.error(
+      { errorName: error instanceof Error ? error.name : typeof error },
+      "final database backup failed",
+    );
+  }
+
   logger.info("bot stopped");
 }
 

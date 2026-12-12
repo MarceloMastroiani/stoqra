@@ -29,6 +29,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 - **Planillas:** subí un `.xlsx`, `.xls` o `.csv` y el bot guarda las hojas, filas y columnas para consultarlas después.
 - **Consultas sobre datos:** el agente busca, filtra, resume columnas y detecta celdas faltantes con herramientas, sin enviar la planilla completa al modelo.
 - **Identidad y límites:** el system prompt vive en `src/config/system-prompt.ts`; el bot responde en español, se presenta como Stoqra y no pide ni repite credenciales.
+- **Listo para producción:** `Dockerfile` sin root, volumen persistente para SQLite y backups automáticos con rotación.
 - **Atención en paralelo:** los usuarios se atienden concurrentemente y los mensajes de un mismo chat se procesan en orden.
 - **Configuración guiada:** selección del proveedor con botones y cancelación en cualquier momento con `/cancel`.
 - **Agente extensible:** construido sobre LangChain y LangGraph, listo para sumar herramientas.
@@ -117,6 +118,7 @@ Crea un archivo `.env` en la raíz del proyecto:
 BOT_TOKEN=tu_token_de_botfather
 MASTER_KEY=tu_clave_en_base64
 # Opcionales
+DB_PATH=stoqra.db
 HISTORY_MAX_MESSAGES=20
 CHECKPOINTS_KEEP=200
 RATE_LIMIT_MAX_MESSAGES=10
@@ -124,12 +126,16 @@ RATE_LIMIT_WINDOW_SECONDS=60
 MAX_INPUT_CHARS=4000
 MAX_SPREADSHEET_ROWS=5000
 MAX_SPREADSHEET_SHEETS=10
+BACKUP_DIR=./backups
+BACKUP_INTERVAL_HOURS=24
+BACKUP_KEEP=7
 ```
 
 | Variable                    | Obligatoria | Descripción                                                                |
 | --------------------------- | :---------: | -------------------------------------------------------------------------- |
 | `BOT_TOKEN`                 |     Sí      | Token del bot, entregado por @BotFather                                    |
 | `MASTER_KEY`                |     Sí      | Clave de 32 bytes codificada en base64, usada para cifrar las API keys     |
+| `DB_PATH`                   |     No      | Ruta del archivo SQLite (por defecto `stoqra.db`)                          |
 | `HISTORY_MAX_MESSAGES`      |     No      | Máximo de mensajes de historial que se envían al modelo (por defecto `20`) |
 | `CHECKPOINTS_KEEP`          |     No      | Checkpoints que se conservan por conversación (por defecto `200`)          |
 | `RATE_LIMIT_MAX_MESSAGES`   |     No      | Mensajes aceptados por usuario dentro de la ventana (por defecto `10`)     |
@@ -137,6 +143,9 @@ MAX_SPREADSHEET_SHEETS=10
 | `MAX_INPUT_CHARS`           |     No      | Largo máximo de un mensaje de texto (por defecto `4000`)                   |
 | `MAX_SPREADSHEET_ROWS`      |     No      | Filas totales máximas de una planilla (por defecto `5000`)                 |
 | `MAX_SPREADSHEET_SHEETS`    |     No      | Hojas máximas de una planilla (por defecto `10`)                           |
+| `BACKUP_DIR`                |     No      | Directorio de backups (por defecto `./backups`)                            |
+| `BACKUP_INTERVAL_HOURS`     |     No      | Horas entre backups automáticos (por defecto `24`)                         |
+| `BACKUP_KEEP`               |     No      | Backups que se conservan; los más viejos se borran (por defecto `7`)       |
 
 El historial se recorta antes de cada llamada al modelo y los checkpoints más viejos se podan automáticamente al guardar uno nuevo, para que `stoqra.db` no crezca sin control.
 
@@ -146,7 +155,7 @@ Puedes generar una `MASTER_KEY` válida con:
 openssl rand -base64 32
 ```
 
-> **Importante:** guarda la `MASTER_KEY` en un lugar seguro. Si la pierdes o la cambias, las API keys ya guardadas no se podrán descifrar y cada persona tendrá que volver a configurarlas con `/setapikey`.
+> **Importante:** guardá la `MASTER_KEY` en un lugar seguro. Si la perdés, las API keys ya guardadas no se podrán descifrar y cada persona tendrá que volver a configurarlas con `/setapikey`. Si querés cambiarla, seguí el procedimiento de rotación de [`docs/deploy.md`](./docs/deploy.md#rotar-master_key).
 
 ### Ejecución
 
@@ -155,10 +164,20 @@ openssl rand -base64 32
 bun run dev
 
 # Producción
-bun run src/index.ts
+bun run start
 ```
 
-Al iniciar correctamente verás en consola: `Bot @tu_bot is running...`. La base de datos `stoqra.db` se crea automáticamente en el directorio desde el que ejecutes el bot.
+Al iniciar correctamente verás en consola: `Bot @tu_bot is running...`. La base SQLite se crea automáticamente en `DB_PATH` (por defecto `stoqra.db` en el directorio actual).
+
+### Deploy
+
+Para producción se incluye `Dockerfile` (usuario no root) y `docker-compose.yml` con un volumen persistente en `/data`. El bot usa long polling, así que debe correr **una sola instancia por token**.
+
+```bash
+docker compose up -d --build
+```
+
+Los backups automáticos corren al arrancar, cada `BACKUP_INTERVAL_HOURS` y al apagarse. El procedimiento completo de deploy, restauración de backups y rotación de `MASTER_KEY` está en [`docs/deploy.md`](./docs/deploy.md).
 
 ## Seguridad y privacidad
 
@@ -166,6 +185,7 @@ Al iniciar correctamente verás en consola: `Bot @tu_bot is running...`. La base
 - El mensaje con la API key se elimina del chat inmediatamente después de recibirlo.
 - Antes de guardar la key, el bot hace una llamada de solo lectura al proveedor (por ejemplo, listar modelos) para descartar keys inválidas. Esa llamada no envía mensajes ni contenido del usuario.
 - Las credenciales y el historial viven en `stoqra.db`, que está excluida del repositorio mediante `.gitignore`. Protege ese archivo y tu `.env`.
+- Los backups contienen las API keys cifradas, pero no la `MASTER_KEY`. Guardá los backups como secretos y mantené una copia de la `MASTER_KEY` fuera del servidor.
 - Ten en cuenta que, como cualquier mensaje de Telegram, la API key pasa por los servidores de Telegram al enviarla. Usa una key dedicada para el bot y revócala desde tu proveedor si sospechas que se expuso.
 - Configura tu API key **solo en chats privados**, nunca en grupos.
 - `/borrarkey` (también solo por privado) elimina la fila del usuario, todas sus conversaciones en SQLite y el agente cacheado. Después de usarlo, revocá la key en el panel de tu proveedor.
@@ -197,9 +217,14 @@ src/
 │   └── index.ts            # Proveedores, modelos y parámetros por defecto
 ├── controllers/            # Respuesta a cada evento del bot
 ├── routes/                 # Registro de comandos/eventos y composición de dependencias
-├── services/               # Agente de IA, cifrado y lógica de usuarios
-├── repository/             # Acceso a datos de usuarios
+├── services/               # Agente, cifrado, planillas, backups y usuarios
+├── spreadsheet/            # Parseo y tipos de planillas
+├── tools/                  # Tools del agente para consultar planillas
+├── repository/             # Acceso a datos de usuarios y planillas
 └── db/                     # SQLite y checkpointer de LangGraph
+
+scripts/                    # Rotación de MASTER_KEY
+docs/                       # Deploy, backups y restauración
 ```
 
 ## Documentación adicional

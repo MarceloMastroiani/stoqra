@@ -1,0 +1,13 @@
+.git
+.github
+.env
+.env.*
+node_modules
+*.db
+*.db-*
+backups
+doc
+assets
+tests
+README.md
+MIGRACION-GRAMMY.md
