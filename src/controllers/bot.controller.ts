@@ -2,6 +2,8 @@ import type { Context, Filter } from "grammy";
 
 import { HELP_TEXT } from "../bot/commands";
 import type { AgentService } from "../services/agent.service";
+import type { SpreadsheetService } from "../services/spreadsheet.service";
+import { SpreadsheetError } from "../spreadsheet/parser";
 import { logger } from "../utils/logger";
 import { splitMessage } from "../utils/text";
 
@@ -23,18 +25,45 @@ async function sendLong(ctx: ReplyContext, text: string): Promise<void> {
 }
 
 export class BotController {
-  constructor(private readonly agentService: AgentService) {}
+  constructor(
+    private readonly agentService: AgentService,
+    private readonly spreadsheetService: SpreadsheetService,
+  ) {}
 
   async handleDocument(ctx: DocumentContext) {
     const userId = ctx.from?.id.toString();
+    const fileName = ctx.message.document.file_name ?? "";
 
     try {
-      await ctx.reply(ctx.message.document.file_name ?? "No pude leer el nombre del archivo.");
+      if (!userId) return;
+
+      this.spreadsheetService.assertSupported(fileName, ctx.message.document.file_size);
+
+      const file = await ctx.getFile();
+
+      if (!file.file_path) {
+        throw new SpreadsheetError(
+          "No pude descargar el archivo desde Telegram. Intentá de nuevo en un rato.",
+        );
+      }
+
+      const buffer = await this.spreadsheetService.download(file.file_path);
+      const data = this.spreadsheetService.ingest(userId, fileName, buffer);
+
+      await sendLong(ctx, this.spreadsheetService.summary(data));
     } catch (error) {
-      logger.error({ errorName: errorName(error), userId }, "failed to handle document");
+      const known = error instanceof SpreadsheetError;
+      const message = known
+        ? error.userMessage
+        : "No pude procesar el archivo. Intentá de nuevo en un rato.";
+
+      logger.error(
+        { errorName: errorName(error), userId, kind: known ? "spreadsheet" : "internal" },
+        "failed to handle document",
+      );
 
       try {
-        await ctx.reply("No pude procesar el archivo. Intentá de nuevo en un rato.");
+        await ctx.reply(message);
       } catch (replyError) {
         logger.error(
           { errorName: errorName(replyError), userId },

@@ -12,10 +12,12 @@ import { DEFAULT_MODEL } from "../../src/config";
 import type { Container } from "../../src/container";
 import { BotController } from "../../src/controllers/bot.controller";
 import type { UserRecord } from "../../src/db/database";
+import type { SpreadsheetRepository } from "../../src/repository/spreadsheet.repository";
 import { setUpRoutes } from "../../src/routes/bot.routes";
 import type { AgentService } from "../../src/services/agent.service";
 import type { ApiKeyValidationResult, ApiKeyValidator } from "../../src/services/api-key-validator";
 import type { CryptoService } from "../../src/services/crypto.service";
+import type { SpreadsheetService } from "../../src/services/spreadsheet.service";
 import type { UserService } from "../../src/services/user.service";
 import type { UserDataService } from "../../src/services/user-data.service";
 
@@ -211,11 +213,14 @@ function createHarness(options: HarnessOptions = {}): Harness {
     client: { fetch: fetchImpl },
   });
 
+  const spreadsheetService = {} as unknown as SpreadsheetService;
   const container: Container = {
     agentService: agentService as unknown as AgentService,
     apiKeyValidator: apiKeyValidator as unknown as ApiKeyValidator,
-    botController: new BotController(agentService as unknown as AgentService),
+    botController: new BotController(agentService as unknown as AgentService, spreadsheetService),
     cryptoService: cryptoService as unknown as CryptoService,
+    spreadsheetRepository: {} as unknown as SpreadsheetRepository,
+    spreadsheetService,
     userService: userService as unknown as UserService,
     userDataService: userDataService as unknown as UserDataService,
   };

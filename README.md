@@ -26,6 +26,9 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 - **Multi-proveedor:** OpenAI, Anthropic, OpenRouter, Google, Groq y DeepSeek.
 - **Tu propia API key:** se configura desde el chat con `/setapikey` y se guarda cifrada (AES-256-GCM).
 - **Memoria persistente:** el historial de cada conversación se guarda en SQLite y sobrevive a los reinicios.
+- **Planillas:** subí un `.xlsx`, `.xls` o `.csv` y el bot guarda las hojas, filas y columnas para consultarlas después.
+- **Consultas sobre datos:** el agente busca, filtra, resume columnas y detecta celdas faltantes con herramientas, sin enviar la planilla completa al modelo.
+- **Identidad y límites:** el system prompt vive en `src/config/system-prompt.ts`; el bot responde en español, se presenta como Stoqra y no pide ni repite credenciales.
 - **Atención en paralelo:** los usuarios se atienden concurrentemente y los mensajes de un mismo chat se procesan en orden.
 - **Configuración guiada:** selección del proveedor con botones y cancelación en cualquier momento con `/cancel`.
 - **Agente extensible:** construido sobre LangChain y LangGraph, listo para sumar herramientas.
@@ -35,6 +38,17 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 1. Abre una conversación **privada** con el bot y envía `/start`.
 2. Envía `/setapikey` **por privado**, elige tu proveedor y el modelo (o acepta el modelo por defecto), y pega tu API key. El bot verifica la key y que el modelo exista en el proveedor antes de guardar: si la key es rechazada, te pide otra; si el modelo no está disponible, te pide otro sin volver a pedir la key; si no puede verificar por un error de red o del proveedor, te ofrece guardar igual con `/guardar`. Usa una key dedicada para el bot: el mensaje se borra del chat apenas lo recibe y, si el borrado falla, te avisa para que la revoques.
 3. Escribe cualquier mensaje y el bot responderá usando tu modelo.
+4. Opcional: mandá una planilla `.xlsx`, `.xls` o `.csv` (hasta 20 MB). El bot valida el archivo, guarda la última planilla de tu usuario y te responde un resumen con hojas, filas y columnas.
+
+### Planillas
+
+- Se aceptan `.xlsx`, `.xls` y `.csv`; el límite de Telegram es de 20 MB por archivo.
+- Se guarda **la última planilla de cada usuario**. Si subís otra, reemplaza a la anterior.
+- Los límites por defecto son 5000 filas en total y 10 hojas por planilla; se configuran con `MAX_SPREADSHEET_ROWS` y `MAX_SPREADSHEET_SHEETS`.
+- Los encabezados vacíos se completan como `Columna N` y los repetidos se renombran con sufijos (`Nombre_2`).
+- Las fechas se normalizan a texto ISO y las filas se validan con Zod antes de guardarse.
+- El contenido de la planilla se guarda en `stoqra.db` como JSON; `/borrarkey` también lo elimina.
+- El agente consulta los datos con herramientas (`list_sheets`, `search_rows`, `filter_rows`, `summarize_column` y `find_missing_values`) y recibe solo las filas o estadísticas que necesita, no la planilla completa.
 
 ### Comandos
 
@@ -108,6 +122,8 @@ CHECKPOINTS_KEEP=200
 RATE_LIMIT_MAX_MESSAGES=10
 RATE_LIMIT_WINDOW_SECONDS=60
 MAX_INPUT_CHARS=4000
+MAX_SPREADSHEET_ROWS=5000
+MAX_SPREADSHEET_SHEETS=10
 ```
 
 | Variable                    | Obligatoria | Descripción                                                                |
@@ -119,6 +135,8 @@ MAX_INPUT_CHARS=4000
 | `RATE_LIMIT_MAX_MESSAGES`   |     No      | Mensajes aceptados por usuario dentro de la ventana (por defecto `10`)     |
 | `RATE_LIMIT_WINDOW_SECONDS` |     No      | Ventana del rate limit en segundos (por defecto `60`)                      |
 | `MAX_INPUT_CHARS`           |     No      | Largo máximo de un mensaje de texto (por defecto `4000`)                   |
+| `MAX_SPREADSHEET_ROWS`      |     No      | Filas totales máximas de una planilla (por defecto `5000`)                 |
+| `MAX_SPREADSHEET_SHEETS`    |     No      | Hojas máximas de una planilla (por defecto `10`)                           |
 
 El historial se recorta antes de cada llamada al modelo y los checkpoints más viejos se podan automáticamente al guardar uno nuevo, para que `stoqra.db` no crezca sin control.
 
@@ -183,11 +201,6 @@ src/
 ├── repository/             # Acceso a datos de usuarios
 └── db/                     # SQLite y checkpointer de LangGraph
 ```
-
-## Roadmap
-
-- [ ] Recepción y procesamiento de documentos y planillas
-- [ ] Herramientas (tools) para el agente
 
 ## Documentación adicional
 

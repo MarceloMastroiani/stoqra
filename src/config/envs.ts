@@ -18,6 +18,8 @@ export type Envs = {
   rateLimitMaxMessages: number;
   rateLimitWindowSeconds: number;
   maxInputChars: number;
+  maxSpreadsheetRows: number;
+  maxSpreadsheetSheets: number;
 };
 
 function isMasterKey(value: string): boolean {
@@ -40,6 +42,8 @@ const envsSchema = z.object({
   RATE_LIMIT_MAX_MESSAGES: z.coerce.number().int().positive().default(10),
   RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
   MAX_INPUT_CHARS: z.coerce.number().int().positive().default(4000),
+  MAX_SPREADSHEET_ROWS: z.coerce.number().int().positive().default(5000),
+  MAX_SPREADSHEET_SHEETS: z.coerce.number().int().positive().default(10),
 });
 
 function formatIssues(issues: EnvIssue[]): string {
@@ -80,6 +84,8 @@ export function parseEnvs(source: EnvSource): Envs {
     rateLimitMaxMessages: result.data.RATE_LIMIT_MAX_MESSAGES,
     rateLimitWindowSeconds: result.data.RATE_LIMIT_WINDOW_SECONDS,
     maxInputChars: result.data.MAX_INPUT_CHARS,
+    maxSpreadsheetRows: result.data.MAX_SPREADSHEET_ROWS,
+    maxSpreadsheetSheets: result.data.MAX_SPREADSHEET_SHEETS,
   };
 }
 

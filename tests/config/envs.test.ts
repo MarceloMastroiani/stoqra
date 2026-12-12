@@ -14,6 +14,8 @@ function expectedEnvs(overrides: Partial<Envs> = {}): Envs {
     rateLimitMaxMessages: 10,
     rateLimitWindowSeconds: 60,
     maxInputChars: 4000,
+    maxSpreadsheetRows: 5000,
+    maxSpreadsheetSheets: 10,
     ...overrides,
   };
 }
@@ -42,6 +44,8 @@ describe("parseEnvs", () => {
     expect(envs.rateLimitMaxMessages).toBe(10);
     expect(envs.rateLimitWindowSeconds).toBe(60);
     expect(envs.maxInputChars).toBe(4000);
+    expect(envs.maxSpreadsheetRows).toBe(5000);
+    expect(envs.maxSpreadsheetSheets).toBe(10);
   });
 
   test("acepta límites configurados por variables de entorno", () => {
@@ -54,6 +58,8 @@ describe("parseEnvs", () => {
         RATE_LIMIT_MAX_MESSAGES: "3",
         RATE_LIMIT_WINDOW_SECONDS: "30",
         MAX_INPUT_CHARS: "1500",
+        MAX_SPREADSHEET_ROWS: "800",
+        MAX_SPREADSHEET_SHEETS: "4",
       }),
     ).toEqual(
       expectedEnvs({
@@ -62,6 +68,8 @@ describe("parseEnvs", () => {
         rateLimitMaxMessages: 3,
         rateLimitWindowSeconds: 30,
         maxInputChars: 1500,
+        maxSpreadsheetRows: 800,
+        maxSpreadsheetSheets: 4,
       }),
     );
   });
@@ -75,6 +83,8 @@ describe("parseEnvs", () => {
       RATE_LIMIT_MAX_MESSAGES: "2.5",
       RATE_LIMIT_WINDOW_SECONDS: "abc",
       MAX_INPUT_CHARS: "",
+      MAX_SPREADSHEET_ROWS: "0",
+      MAX_SPREADSHEET_SHEETS: "abc",
     });
 
     expect(error.issues.map((issue) => issue.variable)).toEqual([
@@ -83,6 +93,8 @@ describe("parseEnvs", () => {
       "RATE_LIMIT_MAX_MESSAGES",
       "RATE_LIMIT_WINDOW_SECONDS",
       "MAX_INPUT_CHARS",
+      "MAX_SPREADSHEET_ROWS",
+      "MAX_SPREADSHEET_SHEETS",
     ]);
   });
 
