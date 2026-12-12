@@ -108,11 +108,14 @@ Los seis proveedores usan `ChatOpenRouter` apuntando al `baseURL` de cada uno. L
 git clone https://github.com/MarceloMastroiani/stoqra.git
 cd stoqra
 bun install
+cp .env.example .env
 ```
+
+Completá `BOT_TOKEN` y `MASTER_KEY` en `.env` antes de arrancar. El resto de las variables ya viene con valores por defecto.
 
 ### Variables de entorno
 
-Crea un archivo `.env` en la raíz del proyecto:
+Creá un archivo `.env` en la raíz del proyecto (o copiá `.env.example`):
 
 ```env
 BOT_TOKEN=tu_token_de_botfather
@@ -149,7 +152,7 @@ BACKUP_KEEP=7
 
 El historial se recorta antes de cada llamada al modelo y los checkpoints más viejos se podan automáticamente al guardar uno nuevo, para que `stoqra.db` no crezca sin control.
 
-Puedes generar una `MASTER_KEY` válida con:
+Podés generar una `MASTER_KEY` válida con:
 
 ```bash
 openssl rand -base64 32
@@ -184,7 +187,7 @@ Los backups automáticos corren al arrancar, cada `BACKUP_INTERVAL_HOURS` y al a
 - Las API keys se cifran con **AES-256-GCM** (IV aleatorio y etiqueta de autenticación) antes de guardarse; nunca se almacenan en texto plano.
 - El mensaje con la API key se elimina del chat inmediatamente después de recibirlo.
 - Antes de guardar la key, el bot hace una llamada de solo lectura al proveedor (por ejemplo, listar modelos) para descartar keys inválidas. Esa llamada no envía mensajes ni contenido del usuario.
-- Las credenciales y el historial viven en `stoqra.db`, que está excluida del repositorio mediante `.gitignore`. Protege ese archivo y tu `.env`.
+- Las credenciales y el historial viven en `stoqra.db`, que está excluida del repositorio mediante `.gitignore`. Protegé ese archivo y tu `.env`.
 - Los backups contienen las API keys cifradas, pero no la `MASTER_KEY`. Guardá los backups como secretos y mantené una copia de la `MASTER_KEY` fuera del servidor.
 - Ten en cuenta que, como cualquier mensaje de Telegram, la API key pasa por los servidores de Telegram al enviarla. Usa una key dedicada para el bot y revócala desde tu proveedor si sospechas que se expuso.
 - Configura tu API key **solo en chats privados**, nunca en grupos.
@@ -229,7 +232,8 @@ docs/                       # Deploy, backups y restauración
 
 ## Documentación adicional
 
-- [Notas de la migración de Telegraf a grammY](./MIGRACION-GRAMMY.md)
+- [Deploy, backups y rotación de `MASTER_KEY`](./docs/deploy.md)
+- [Notas de la migración de Telegraf a grammY](./docs/MIGRACION-GRAMMY.md)
 
 ## Licencia
 
