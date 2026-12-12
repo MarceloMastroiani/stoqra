@@ -2,11 +2,13 @@ import type { Envs } from "./config/envs";
 import { BotController } from "./controllers/bot.controller";
 import { BunSqliteSaver } from "./db/checkpointer";
 import { DatabaseService } from "./db/database";
+import { SpreadsheetRepository } from "./repository/spreadsheet.repository";
 import { UserRepository } from "./repository/user.repository";
 import { AgentService } from "./services/agent.service";
 import { ApiKeyValidator } from "./services/api-key-validator";
 import { ChatModelFactory } from "./services/chat-model.factory";
 import { CryptoService } from "./services/crypto.service";
+import { SpreadsheetService } from "./services/spreadsheet.service";
 import { UserService } from "./services/user.service";
 import { UserDataService } from "./services/user-data.service";
 
@@ -18,6 +20,8 @@ export type Container = {
   apiKeyValidator: ApiKeyValidator;
   botController: BotController;
   cryptoService: CryptoService;
+  spreadsheetRepository: SpreadsheetRepository;
+  spreadsheetService: SpreadsheetService;
   userService: UserService;
   userDataService: UserDataService;
 };
@@ -39,14 +43,27 @@ export function createContainer(envs: Envs): Container {
     chatModelFactory,
     envs.historyMaxMessages,
   );
-  const botController = new BotController(agentService);
-  const userDataService = new UserDataService(userService, agentService, checkpointer);
+  const spreadsheetRepository = new SpreadsheetRepository(db);
+  const spreadsheetService = new SpreadsheetService(spreadsheetRepository, {
+    botToken: envs.botToken,
+    maxRows: envs.maxSpreadsheetRows,
+    maxSheets: envs.maxSpreadsheetSheets,
+  });
+  const botController = new BotController(agentService, spreadsheetService);
+  const userDataService = new UserDataService(
+    userService,
+    agentService,
+    checkpointer,
+    spreadsheetRepository,
+  );
 
   return {
     agentService,
     apiKeyValidator,
     botController,
     cryptoService,
+    spreadsheetRepository,
+    spreadsheetService,
     userService,
     userDataService,
   };
