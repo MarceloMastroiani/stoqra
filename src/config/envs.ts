@@ -13,6 +13,7 @@ export type EnvIssue = {
 export type Envs = {
   botToken: string;
   masterKey: string;
+  dbPath: string;
   historyMaxMessages: number;
   checkpointsKeep: number;
   rateLimitMaxMessages: number;
@@ -20,6 +21,9 @@ export type Envs = {
   maxInputChars: number;
   maxSpreadsheetRows: number;
   maxSpreadsheetSheets: number;
+  backupDir: string;
+  backupIntervalHours: number;
+  backupKeep: number;
 };
 
 function isMasterKey(value: string): boolean {
@@ -37,6 +41,7 @@ const envsSchema = z.object({
       isMasterKey,
       `MASTER_KEY debe ser una clave de ${MASTER_KEY_BYTES} bytes codificada en base64. ${MASTER_KEY_HINT}`,
     ),
+  DB_PATH: z.string().min(1).default("stoqra.db"),
   HISTORY_MAX_MESSAGES: z.coerce.number().int().positive().default(20),
   CHECKPOINTS_KEEP: z.coerce.number().int().positive().default(200),
   RATE_LIMIT_MAX_MESSAGES: z.coerce.number().int().positive().default(10),
@@ -44,6 +49,9 @@ const envsSchema = z.object({
   MAX_INPUT_CHARS: z.coerce.number().int().positive().default(4000),
   MAX_SPREADSHEET_ROWS: z.coerce.number().int().positive().default(5000),
   MAX_SPREADSHEET_SHEETS: z.coerce.number().int().positive().default(10),
+  BACKUP_DIR: z.string().min(1).default("./backups"),
+  BACKUP_INTERVAL_HOURS: z.coerce.number().positive().default(24),
+  BACKUP_KEEP: z.coerce.number().int().positive().default(7),
 });
 
 function formatIssues(issues: EnvIssue[]): string {
@@ -79,6 +87,7 @@ export function parseEnvs(source: EnvSource): Envs {
   return {
     botToken: result.data.BOT_TOKEN,
     masterKey: result.data.MASTER_KEY,
+    dbPath: result.data.DB_PATH,
     historyMaxMessages: result.data.HISTORY_MAX_MESSAGES,
     checkpointsKeep: result.data.CHECKPOINTS_KEEP,
     rateLimitMaxMessages: result.data.RATE_LIMIT_MAX_MESSAGES,
@@ -86,6 +95,9 @@ export function parseEnvs(source: EnvSource): Envs {
     maxInputChars: result.data.MAX_INPUT_CHARS,
     maxSpreadsheetRows: result.data.MAX_SPREADSHEET_ROWS,
     maxSpreadsheetSheets: result.data.MAX_SPREADSHEET_SHEETS,
+    backupDir: result.data.BACKUP_DIR,
+    backupIntervalHours: result.data.BACKUP_INTERVAL_HOURS,
+    backupKeep: result.data.BACKUP_KEEP,
   };
 }
 

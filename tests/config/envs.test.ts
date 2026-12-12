@@ -9,6 +9,7 @@ function expectedEnvs(overrides: Partial<Envs> = {}): Envs {
   return {
     botToken: VALID_TOKEN,
     masterKey: VALID_KEY,
+    dbPath: "stoqra.db",
     historyMaxMessages: 20,
     checkpointsKeep: 200,
     rateLimitMaxMessages: 10,
@@ -16,6 +17,9 @@ function expectedEnvs(overrides: Partial<Envs> = {}): Envs {
     maxInputChars: 4000,
     maxSpreadsheetRows: 5000,
     maxSpreadsheetSheets: 10,
+    backupDir: "./backups",
+    backupIntervalHours: 24,
+    backupKeep: 7,
     ...overrides,
   };
 }
@@ -39,6 +43,7 @@ describe("parseEnvs", () => {
   test("usa los valores por defecto de historial, checkpoints y límites", () => {
     const envs = parseEnvs({ BOT_TOKEN: VALID_TOKEN, MASTER_KEY: VALID_KEY });
 
+    expect(envs.dbPath).toBe("stoqra.db");
     expect(envs.historyMaxMessages).toBe(20);
     expect(envs.checkpointsKeep).toBe(200);
     expect(envs.rateLimitMaxMessages).toBe(10);
@@ -46,6 +51,9 @@ describe("parseEnvs", () => {
     expect(envs.maxInputChars).toBe(4000);
     expect(envs.maxSpreadsheetRows).toBe(5000);
     expect(envs.maxSpreadsheetSheets).toBe(10);
+    expect(envs.backupDir).toBe("./backups");
+    expect(envs.backupIntervalHours).toBe(24);
+    expect(envs.backupKeep).toBe(7);
   });
 
   test("acepta límites configurados por variables de entorno", () => {
@@ -53,6 +61,7 @@ describe("parseEnvs", () => {
       parseEnvs({
         BOT_TOKEN: VALID_TOKEN,
         MASTER_KEY: VALID_KEY,
+        DB_PATH: "/data/stoqra.db",
         HISTORY_MAX_MESSAGES: "8",
         CHECKPOINTS_KEEP: "50",
         RATE_LIMIT_MAX_MESSAGES: "3",
@@ -60,9 +69,13 @@ describe("parseEnvs", () => {
         MAX_INPUT_CHARS: "1500",
         MAX_SPREADSHEET_ROWS: "800",
         MAX_SPREADSHEET_SHEETS: "4",
+        BACKUP_DIR: "/data/backups",
+        BACKUP_INTERVAL_HOURS: "6",
+        BACKUP_KEEP: "3",
       }),
     ).toEqual(
       expectedEnvs({
+        dbPath: "/data/stoqra.db",
         historyMaxMessages: 8,
         checkpointsKeep: 50,
         rateLimitMaxMessages: 3,
@@ -70,6 +83,9 @@ describe("parseEnvs", () => {
         maxInputChars: 1500,
         maxSpreadsheetRows: 800,
         maxSpreadsheetSheets: 4,
+        backupDir: "/data/backups",
+        backupIntervalHours: 6,
+        backupKeep: 3,
       }),
     );
   });
@@ -85,9 +101,14 @@ describe("parseEnvs", () => {
       MAX_INPUT_CHARS: "",
       MAX_SPREADSHEET_ROWS: "0",
       MAX_SPREADSHEET_SHEETS: "abc",
+      DB_PATH: "",
+      BACKUP_DIR: "",
+      BACKUP_INTERVAL_HOURS: "0",
+      BACKUP_KEEP: "abc",
     });
 
     expect(error.issues.map((issue) => issue.variable)).toEqual([
+      "DB_PATH",
       "HISTORY_MAX_MESSAGES",
       "CHECKPOINTS_KEEP",
       "RATE_LIMIT_MAX_MESSAGES",
@@ -95,6 +116,9 @@ describe("parseEnvs", () => {
       "MAX_INPUT_CHARS",
       "MAX_SPREADSHEET_ROWS",
       "MAX_SPREADSHEET_SHEETS",
+      "BACKUP_DIR",
+      "BACKUP_INTERVAL_HOURS",
+      "BACKUP_KEEP",
     ]);
   });
 
