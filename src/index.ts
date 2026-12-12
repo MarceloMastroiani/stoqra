@@ -2,7 +2,7 @@ import "dotenv/config";
 
 import { run, sequentialize } from "@grammyjs/runner";
 import { Bot } from "grammy";
-
+import { BOT_COMMANDS } from "./bot/commands";
 import type { BotContext } from "./bot/context";
 import { loadEnvs } from "./config/envs";
 import { createContainer } from "./container";
@@ -33,6 +33,16 @@ bot.catch((err) => {
 });
 
 await bot.init();
+
+try {
+  await bot.api.setMyCommands(BOT_COMMANDS);
+} catch (error) {
+  logger.error(
+    { errorName: error instanceof Error ? error.name : typeof error },
+    "failed to register bot commands",
+  );
+}
+
 logger.info({ username: bot.botInfo.username }, "bot started");
 
 const runner = run(bot);

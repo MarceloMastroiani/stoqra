@@ -8,6 +8,7 @@ import { ApiKeyValidator } from "./services/api-key-validator";
 import { ChatModelFactory } from "./services/chat-model.factory";
 import { CryptoService } from "./services/crypto.service";
 import { UserService } from "./services/user.service";
+import { UserDataService } from "./services/user-data.service";
 
 // Hasta #18 la ruta de la base es fija; después pasa a `envs.dbPath`.
 const DEFAULT_DB_PATH = "stoqra.db";
@@ -18,6 +19,7 @@ export type Container = {
   botController: BotController;
   cryptoService: CryptoService;
   userService: UserService;
+  userDataService: UserDataService;
 };
 
 export function createContainer(envs: Envs): Container {
@@ -38,6 +40,14 @@ export function createContainer(envs: Envs): Container {
     envs.historyMaxMessages,
   );
   const botController = new BotController(agentService);
+  const userDataService = new UserDataService(userService, agentService, checkpointer);
 
-  return { agentService, apiKeyValidator, botController, cryptoService, userService };
+  return {
+    agentService,
+    apiKeyValidator,
+    botController,
+    cryptoService,
+    userService,
+    userDataService,
+  };
 }

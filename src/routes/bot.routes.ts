@@ -3,6 +3,11 @@ import type { Bot } from "grammy";
 
 import type { BotContext } from "../bot/context";
 import {
+  createDeleteApiKeyConversation,
+  DELETE_API_KEY_CONVERSATION,
+  DELETE_API_KEY_TIMEOUT_MS,
+} from "../bot/conversations/delete-api-key.conversation";
+import {
   createSetApiKeyConversation,
   SET_API_KEY_CONVERSATION,
   SET_API_KEY_TIMEOUT_MS,
@@ -18,6 +23,7 @@ type SetupLimits = {
 
 export const setUpRoutes = (bot: Bot<BotContext>, container: Container, limits: SetupLimits) => {
   const { agentService, apiKeyValidator, botController, cryptoService, userService } = container;
+  const { userDataService } = container;
 
   bot.use(
     createMessageLimitsMiddleware({
@@ -39,6 +45,12 @@ export const setUpRoutes = (bot: Bot<BotContext>, container: Container, limits: 
         maxMillisecondsToWait: SET_API_KEY_TIMEOUT_MS,
       },
     ),
+  );
+  bot.use(
+    createConversation(createDeleteApiKeyConversation({ userService, userDataService }), {
+      id: DELETE_API_KEY_CONVERSATION,
+      maxMillisecondsToWait: DELETE_API_KEY_TIMEOUT_MS,
+    }),
   );
 
   // "/start"
@@ -65,6 +77,26 @@ export const setUpRoutes = (bot: Bot<BotContext>, container: Container, limits: 
 
   // "/cancel" (mientras hay una conversación activa, lo maneja ella misma)
   bot.command("cancel", (ctx) => ctx.reply("No hay ninguna configuración en curso."));
+
+  bot.command("help", (ctx) => botController.help(ctx));
+  bot.command("reset", (ctx) => botController.reset(ctx));
+
+  // "/borrarkey" pide confirmación antes de eliminar credenciales y datos.
+  bot.command("borrarkey", async (ctx) => {
+    if (ctx.chat?.type !== "private") {
+      await ctx.reply(
+        "Por seguridad, borrá tu API key por privado. Abrí un chat privado conmigo y enviá /borrarkey.",
+      );
+      return;
+    }
+
+    if (ctx.conversation.active(DELETE_API_KEY_CONVERSATION) > 0) {
+      await ctx.reply("Ya hay una confirmación en curso. Terminá ese flujo o enviá /cancel.");
+      return;
+    }
+
+    await ctx.conversation.enter(DELETE_API_KEY_CONVERSATION);
+  });
 
   bot.on("message:text", (ctx) => botController.message(ctx));
   bot.on("message:document", (ctx) => botController.handleDocument(ctx));

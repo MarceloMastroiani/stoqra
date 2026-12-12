@@ -33,17 +33,20 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 ## Cómo se usa
 
 1. Abre una conversación **privada** con el bot y envía `/start`.
-2. Envía `/setapikey` **por privado**, elige tu proveedor y pega tu API key. El bot la verifica contra el proveedor antes de guardarla: si la rechaza, te pide otra; si no puede verificarla (error de red o del proveedor), te ofrece guardarla igual con `/guardar`. Usa una key dedicada para el bot: el mensaje se borra del chat apenas lo recibe y, si el borrado falla, te avisa para que la revoques.
+2. Envía `/setapikey` **por privado**, elige tu proveedor y el modelo (o acepta el modelo por defecto), y pega tu API key. El bot verifica la key y que el modelo exista en el proveedor antes de guardar: si la key es rechazada, te pide otra; si el modelo no está disponible, te pide otro sin volver a pedir la key; si no puede verificar por un error de red o del proveedor, te ofrece guardar igual con `/guardar`. Usa una key dedicada para el bot: el mensaje se borra del chat apenas lo recibe y, si el borrado falla, te avisa para que la revoques.
 3. Escribe cualquier mensaje y el bot responderá usando tu modelo.
 
 ### Comandos
 
-| Comando      | Descripción                                                                  |
-| ------------ | ---------------------------------------------------------------------------- |
-| `/start`     | Saluda e indica cómo configurar el bot                                       |
-| `/setapikey` | Inicia la configuración de proveedor y API key (o la reemplaza si ya existe) |
-| `/guardar`   | Guarda la key aunque no se haya podido verificar con el proveedor            |
-| `/cancel`    | Cancela la configuración en curso                                            |
+| Comando      | Descripción                                                             |
+| ------------ | ----------------------------------------------------------------------- |
+| `/start`     | Saluda e indica cómo configurar el bot                                  |
+| `/setapikey` | Inicia la configuración de proveedor, modelo y API key (o la reemplaza) |
+| `/reset`     | Borra la memoria de la conversación actual                              |
+| `/borrarkey` | Elimina tu API key, conversaciones y datos (con confirmación)           |
+| `/help`      | Lista los comandos disponibles                                          |
+| `/guardar`   | Guarda la key aunque no se haya podido verificar con el proveedor       |
+| `/cancel`    | Cancela la configuración en curso                                       |
 
 ### Formato de las respuestas
 
@@ -60,7 +63,7 @@ Las respuestas se envían como **texto plano** (sin `parse_mode`), para no rompe
 | `groq`       | `llama-3.3-70b-versatile` |
 | `deepseek`   | `deepseek-chat`           |
 
-Los modelos por defecto y los parámetros (`temperature: 0`, `maxTokens: 1024`) se definen en [`src/config/index.ts`](./src/config/index.ts).
+Los modelos por defecto y los parámetros (`temperature: 0`, `maxTokens: 1024`) se definen en [`src/config/index.ts`](./src/config/index.ts). Durante `/setapikey` podés aceptar el modelo por defecto o escribir otro; el bot comprueba que el modelo figure en la lista del proveedor antes de guardarlo.
 
 ### Estado de verificación de proveedores
 
@@ -147,6 +150,7 @@ Al iniciar correctamente verás en consola: `Bot @tu_bot is running...`. La base
 - Las credenciales y el historial viven en `stoqra.db`, que está excluida del repositorio mediante `.gitignore`. Protege ese archivo y tu `.env`.
 - Ten en cuenta que, como cualquier mensaje de Telegram, la API key pasa por los servidores de Telegram al enviarla. Usa una key dedicada para el bot y revócala desde tu proveedor si sospechas que se expuso.
 - Configura tu API key **solo en chats privados**, nunca en grupos.
+- `/borrarkey` (también solo por privado) elimina la fila del usuario, todas sus conversaciones en SQLite y el agente cacheado. Después de usarlo, revocá la key en el panel de tu proveedor.
 - Cada usuario tiene un límite de mensajes por ventana y un largo máximo de entrada, configurables por entorno. Los mensajes que superan el límite no llegan al modelo.
 
 ## Cómo funciona
@@ -182,11 +186,8 @@ src/
 
 ## Roadmap
 
-- [ ] Elegir un modelo específico durante `/setapikey` (hoy se usa el modelo por defecto del proveedor)
-- [ ] Comando para reiniciar la memoria de una conversación
 - [ ] Recepción y procesamiento de documentos y planillas
 - [ ] Herramientas (tools) para el agente
-- [ ] Tests y CI
 
 ## Documentación adicional
 

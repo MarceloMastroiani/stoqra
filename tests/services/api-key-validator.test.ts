@@ -12,6 +12,13 @@ function response(status: number): Response {
   return new Response(null, { status });
 }
 
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
 function captureFetch(handler: (request: CapturedRequest) => Response | Promise<Response>) {
   const requests: CapturedRequest[] = [];
 
@@ -123,5 +130,63 @@ describe("ApiKeyValidator", () => {
     const result = await validator.validate("openai", KEY);
 
     expect(result).toEqual({ status: "unverified", detail: "timeout" });
+  });
+
+  test("valida que el modelo elegido exista en la lista del proveedor", async () => {
+    const { fetch, requests } = captureFetch((request) =>
+      request.url.endsWith("/key")
+        ? response(200)
+        : jsonResponse({ data: [{ id: "gpt-5-mini" }, { id: "gpt-5" }] }),
+    );
+    const validator = new ApiKeyValidator({ fetch });
+
+    const result = await validator.validate("openai", KEY, "gpt-5");
+
+    expect(result).toEqual({ status: "valid" });
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://api.openai.com/v1/models",
+      "https://api.openai.com/v1/models",
+    ]);
+  });
+
+  test("marca como inválido un modelo que no está en la lista", async () => {
+    const { fetch } = captureFetch(() => jsonResponse({ data: [{ id: "gpt-5-mini" }] }));
+    const validator = new ApiKeyValidator({ fetch });
+
+    const result = await validator.validate("openai", KEY, "modelo-inexistente");
+
+    expect(result).toEqual({
+      status: "invalid",
+      detail: 'modelo "modelo-inexistente" no disponible',
+      reason: "model",
+    });
+  });
+
+  test("consulta la lista pública de OpenRouter después de validar /key", async () => {
+    const { fetch, requests } = captureFetch((request) =>
+      request.url.endsWith("/key")
+        ? response(200)
+        : jsonResponse({ data: [{ id: "deepseek/deepseek-chat" }] }),
+    );
+    const validator = new ApiKeyValidator({ fetch });
+
+    const result = await validator.validate("openrouter", KEY, "deepseek/deepseek-chat");
+
+    expect(result).toEqual({ status: "valid" });
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://openrouter.ai/api/v1/key",
+      "https://openrouter.ai/api/v1/models",
+    ]);
+  });
+
+  test("una lista de modelos inaccesible deja el modelo como no verificado", async () => {
+    const { fetch } = captureFetch((request) =>
+      request.url.endsWith("/key") ? response(200) : response(500),
+    );
+    const validator = new ApiKeyValidator({ fetch });
+
+    const result = await validator.validate("openrouter", KEY, "deepseek/deepseek-chat");
+
+    expect(result).toEqual({ status: "unverified", detail: "HTTP 500" });
   });
 });
