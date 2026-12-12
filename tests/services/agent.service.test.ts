@@ -146,6 +146,19 @@ describe("AgentService", () => {
     expect(texts).not.toContain("uno");
   });
 
+  test("resetThread borra el historial persistido de la conversación", async () => {
+    const model = new RecordingChatModel({ responses: ["r1", "r2"] });
+    const service = createService(user(), factoryFor(model));
+
+    await service.getResponse("uno", "u1-chat-1", "u1");
+    await service.resetThread("u1-chat-1");
+    await service.getResponse("dos", "u1-chat-1", "u1");
+
+    const secondCall = (model.calls[1] ?? []).filter((message) => message.getType() !== "system");
+
+    expect(secondCall.map(messageText)).toEqual(["dos"]);
+  });
+
   test("invalidateUser obliga a reconstruir el agente", async () => {
     const models: RecordingChatModel[] = [];
     const factory = {

@@ -96,6 +96,11 @@ export class AgentService {
     this.agents.delete(userId);
   }
 
+  // Borra la memoria persistida de una conversación sin tocar la API key.
+  async resetThread(sessionId: string): Promise<void> {
+    await this.checkpointer.deleteThread(sessionId);
+  }
+
   private getOrCreateAgent(userId: string, user: UserRecord, provider: Provider): Agent {
     const cached = this.agents.get(userId);
 

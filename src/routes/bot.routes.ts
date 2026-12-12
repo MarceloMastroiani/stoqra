@@ -66,6 +66,9 @@ export const setUpRoutes = (bot: Bot<BotContext>, container: Container, limits: 
   // "/cancel" (mientras hay una conversación activa, lo maneja ella misma)
   bot.command("cancel", (ctx) => ctx.reply("No hay ninguna configuración en curso."));
 
+  bot.command("help", (ctx) => botController.help(ctx));
+  bot.command("reset", (ctx) => botController.reset(ctx));
+
   bot.on("message:text", (ctx) => botController.message(ctx));
   bot.on("message:document", (ctx) => botController.handleDocument(ctx));
 };

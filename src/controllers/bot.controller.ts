@@ -1,5 +1,6 @@
 import type { Context, Filter } from "grammy";
 
+import { HELP_TEXT } from "../bot/commands";
 import type { AgentService } from "../services/agent.service";
 import { logger } from "../utils/logger";
 import { splitMessage } from "../utils/text";
@@ -76,5 +77,34 @@ export class BotController {
 
   async start(ctx: Context) {
     await ctx.reply("Hola, soy Stoqra. Usá /setapikey para configurar tu proveedor de IA.");
+  }
+
+  async help(ctx: Context) {
+    await ctx.reply(HELP_TEXT);
+  }
+
+  async reset(ctx: Context) {
+    const userId = ctx.from?.id.toString();
+    const chatId = ctx.chat?.id.toString();
+
+    try {
+      if (!userId || !chatId) return;
+
+      await this.agentService.resetThread(`${userId}-${chatId}`);
+      await ctx.reply("🧹 Listo. Borré la memoria de esta conversación. Empezamos de cero.");
+    } catch (error) {
+      logger.error({ errorName: errorName(error), userId, chatId }, "failed to reset conversation");
+
+      try {
+        await ctx.reply(
+          "No pude borrar la memoria de la conversación. Intentá de nuevo en un rato.",
+        );
+      } catch (replyError) {
+        logger.error(
+          { errorName: errorName(replyError), userId, chatId },
+          "failed to send reset error reply",
+        );
+      }
+    }
   }
 }

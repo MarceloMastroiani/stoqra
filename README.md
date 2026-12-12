@@ -38,12 +38,14 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 
 ### Comandos
 
-| Comando      | Descripción                                                                  |
-| ------------ | ---------------------------------------------------------------------------- |
-| `/start`     | Saluda e indica cómo configurar el bot                                       |
-| `/setapikey` | Inicia la configuración de proveedor y API key (o la reemplaza si ya existe) |
-| `/guardar`   | Guarda la key aunque no se haya podido verificar con el proveedor            |
-| `/cancel`    | Cancela la configuración en curso                                            |
+| Comando      | Descripción                                                             |
+| ------------ | ----------------------------------------------------------------------- |
+| `/start`     | Saluda e indica cómo configurar el bot                                  |
+| `/setapikey` | Inicia la configuración de proveedor, modelo y API key (o la reemplaza) |
+| `/reset`     | Borra la memoria de la conversación actual                              |
+| `/help`      | Lista los comandos disponibles                                          |
+| `/guardar`   | Guarda la key aunque no se haya podido verificar con el proveedor       |
+| `/cancel`    | Cancela la configuración en curso                                       |
 
 ### Formato de las respuestas
 
@@ -182,11 +184,8 @@ src/
 
 ## Roadmap
 
-- [ ] Elegir un modelo específico durante `/setapikey` (hoy se usa el modelo por defecto del proveedor)
-- [ ] Comando para reiniciar la memoria de una conversación
 - [ ] Recepción y procesamiento de documentos y planillas
 - [ ] Herramientas (tools) para el agente
-- [ ] Tests y CI
 
 ## Documentación adicional
 

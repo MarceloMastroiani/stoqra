@@ -66,3 +66,52 @@ describe("BotController.message", () => {
     expect(replies).toEqual([]);
   });
 });
+
+describe("BotController.reset", () => {
+  test("borra la memoria del thread usuario-chat y confirma", async () => {
+    const replies: string[] = [];
+    const resets: string[] = [];
+    const controller = new Controller({
+      getResponse: async () => "",
+      resetThread: async (sessionId: string) => {
+        resets.push(sessionId);
+      },
+    } as unknown as AgentService);
+
+    await controller.reset(
+      textContext("", replies) as unknown as Parameters<Controller["reset"]>[0],
+    );
+
+    expect(resets).toEqual(["7-7"]);
+    expect(replies[0]).toContain("Borré la memoria");
+  });
+
+  test("avisa si no pudo borrar la memoria", async () => {
+    const replies: string[] = [];
+    const controller = new Controller({
+      getResponse: async () => "",
+      resetThread: async () => {
+        throw new Error("db caída");
+      },
+    } as unknown as AgentService);
+
+    await controller.reset(
+      textContext("", replies) as unknown as Parameters<Controller["reset"]>[0],
+    );
+
+    expect(replies[0]).toContain("No pude borrar la memoria");
+  });
+});
+
+describe("BotController.help", () => {
+  test("lista los comandos disponibles", async () => {
+    const replies: string[] = [];
+    const controller = controllerWith(async () => "");
+
+    await controller.help(textContext("", replies) as unknown as Parameters<Controller["help"]>[0]);
+
+    expect(replies[0]).toContain("/setapikey");
+    expect(replies[0]).toContain("/reset");
+    expect(replies[0]).toContain("/help");
+  });
+});
