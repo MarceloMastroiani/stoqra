@@ -5,6 +5,7 @@ import { FakeListChatModel } from "@langchain/core/utils/testing";
 
 import { BunSqliteSaver } from "../../src/db/checkpointer";
 import type { UserRecord } from "../../src/db/database";
+import type { SpreadsheetRepository } from "../../src/repository/spreadsheet.repository";
 import { AgentService } from "../../src/services/agent.service";
 import type { ChatModelFactory } from "../../src/services/chat-model.factory";
 import type { CryptoService } from "../../src/services/crypto.service";
@@ -15,8 +16,10 @@ import type { UserService } from "../../src/services/user.service";
 // instancia y registramos los mensajes que recibe el modelo en cada turno.
 class RecordingChatModel extends FakeListChatModel {
   readonly calls: BaseMessage[][] = [];
+  readonly boundTools: unknown[][] = [];
 
-  override bindTools(_tools: Parameters<FakeListChatModel["bindTools"]>[0]) {
+  override bindTools(tools: Parameters<FakeListChatModel["bindTools"]>[0]) {
+    this.boundTools.push(tools);
     return this;
   }
 
@@ -53,8 +56,18 @@ function createService(
     decrypt: (value: string) => value.replace(/^enc:/, ""),
   } as unknown as CryptoService;
   const checkpointer = new BunSqliteSaver(new Database(":memory:"));
+  const spreadsheetRepository = {
+    get: () => null,
+  } as unknown as SpreadsheetRepository;
 
-  return new AgentService(userService, cryptoService, checkpointer, factory, historyMaxMessages);
+  return new AgentService(
+    userService,
+    cryptoService,
+    checkpointer,
+    factory,
+    spreadsheetRepository,
+    historyMaxMessages,
+  );
 }
 
 function messageText(message: BaseMessage): string {
@@ -157,6 +170,21 @@ describe("AgentService", () => {
     const secondCall = (model.calls[1] ?? []).filter((message) => message.getType() !== "system");
 
     expect(secondCall.map(messageText)).toEqual(["dos"]);
+  });
+
+  test("crea el agente con las tools de planillas", async () => {
+    const model = new RecordingChatModel({ responses: ["ok"] });
+    const service = createService(user(), factoryFor(model));
+
+    await service.getResponse("hola", "u1-chat-1", "u1");
+
+    const names = model.boundTools.flat().map((tool) => (tool as { name: string }).name);
+
+    expect(names).toContain("list_sheets");
+    expect(names).toContain("search_rows");
+    expect(names).toContain("filter_rows");
+    expect(names).toContain("summarize_column");
+    expect(names).toContain("find_missing_values");
   });
 
   test("invalidateUser obliga a reconstruir el agente", async () => {

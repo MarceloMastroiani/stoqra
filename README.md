@@ -27,6 +27,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 - **Tu propia API key:** se configura desde el chat con `/setapikey` y se guarda cifrada (AES-256-GCM).
 - **Memoria persistente:** el historial de cada conversación se guarda en SQLite y sobrevive a los reinicios.
 - **Planillas:** subí un `.xlsx`, `.xls` o `.csv` y el bot guarda las hojas, filas y columnas para consultarlas después.
+- **Consultas sobre datos:** el agente busca, filtra, resume columnas y detecta celdas faltantes con herramientas, sin enviar la planilla completa al modelo.
 - **Atención en paralelo:** los usuarios se atienden concurrentemente y los mensajes de un mismo chat se procesan en orden.
 - **Configuración guiada:** selección del proveedor con botones y cancelación en cualquier momento con `/cancel`.
 - **Agente extensible:** construido sobre LangChain y LangGraph, listo para sumar herramientas.
@@ -46,6 +47,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 - Los encabezados vacíos se completan como `Columna N` y los repetidos se renombran con sufijos (`Nombre_2`).
 - Las fechas se normalizan a texto ISO y las filas se validan con Zod antes de guardarse.
 - El contenido de la planilla se guarda en `stoqra.db` como JSON; `/borrarkey` también lo elimina.
+- El agente consulta los datos con herramientas (`list_sheets`, `search_rows`, `filter_rows`, `summarize_column` y `find_missing_values`) y recibe solo las filas o estadísticas que necesita, no la planilla completa.
 
 ### Comandos
 
@@ -198,10 +200,6 @@ src/
 ├── repository/             # Acceso a datos de usuarios
 └── db/                     # SQLite y checkpointer de LangGraph
 ```
-
-## Roadmap
-
-- [ ] Herramientas (tools) para el agente
 
 ## Documentación adicional
 

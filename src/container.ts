@@ -36,14 +36,15 @@ export function createContainer(envs: Envs): Container {
   });
   const chatModelFactory = new ChatModelFactory();
   const apiKeyValidator = new ApiKeyValidator();
+  const spreadsheetRepository = new SpreadsheetRepository(db);
   const agentService = new AgentService(
     userService,
     cryptoService,
     checkpointer,
     chatModelFactory,
+    spreadsheetRepository,
     envs.historyMaxMessages,
   );
-  const spreadsheetRepository = new SpreadsheetRepository(db);
   const spreadsheetService = new SpreadsheetService(spreadsheetRepository, {
     botToken: envs.botToken,
     maxRows: envs.maxSpreadsheetRows,

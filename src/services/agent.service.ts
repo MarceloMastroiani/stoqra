@@ -2,6 +2,8 @@ import { createAgent } from "langchain";
 import { isProvider, type Provider } from "../config";
 import type { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
+import type { SpreadsheetRepository } from "../repository/spreadsheet.repository";
+import { createSpreadsheetTools } from "../tools/spreadsheet.tools";
 import { logger } from "../utils/logger";
 import { extractText } from "../utils/text";
 import {
@@ -27,6 +29,7 @@ export class AgentService {
     private readonly cryptoService: CryptoService,
     private readonly checkpointer: BunSqliteSaver,
     private readonly chatModelFactory: ChatModelFactory,
+    private readonly spreadsheetRepository: SpreadsheetRepository,
     private readonly historyMaxMessages = 20,
   ) {}
 
@@ -121,9 +124,14 @@ export class AgentService {
       apiKey,
     });
 
+    const tools = createSpreadsheetTools({
+      repository: this.spreadsheetRepository,
+      userId: user.user_id,
+    });
+
     return createAgent({
       model,
-      tools: [],
+      tools,
       checkpointer: this.checkpointer,
       systemPrompt: "You are a helpful assistant.",
       middleware: [createHistoryLimitMiddleware(this.historyMaxMessages)],
