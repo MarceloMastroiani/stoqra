@@ -187,6 +187,20 @@ describe("AgentService", () => {
     expect(names).toContain("find_missing_values");
   });
 
+  test("usa el system prompt de Stoqra en español", async () => {
+    const model = new RecordingChatModel({ responses: ["ok"] });
+    const service = createService(user(), factoryFor(model));
+
+    await service.getResponse("hola", "u1-chat-1", "u1");
+
+    const system = (model.calls[0] ?? []).find((message) => message.getType() === "system");
+    const text = system ? messageText(system) : "";
+
+    expect(text).toContain("Stoqra");
+    expect(text).toContain("español");
+    expect(text).toContain("No pidas ni repitas API keys");
+  });
+
   test("invalidateUser obliga a reconstruir el agente", async () => {
     const models: RecordingChatModel[] = [];
     const factory = {

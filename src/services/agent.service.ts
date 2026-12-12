@@ -1,5 +1,6 @@
 import { createAgent } from "langchain";
 import { isProvider, type Provider } from "../config";
+import { SYSTEM_PROMPT } from "../config/system-prompt";
 import type { BunSqliteSaver } from "../db/checkpointer";
 import type { UserRecord } from "../db/database";
 import type { SpreadsheetRepository } from "../repository/spreadsheet.repository";
@@ -133,7 +134,7 @@ export class AgentService {
       model,
       tools,
       checkpointer: this.checkpointer,
-      systemPrompt: "You are a helpful assistant.",
+      systemPrompt: SYSTEM_PROMPT,
       middleware: [createHistoryLimitMiddleware(this.historyMaxMessages)],
     });
   }

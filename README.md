@@ -28,6 +28,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 - **Memoria persistente:** el historial de cada conversación se guarda en SQLite y sobrevive a los reinicios.
 - **Planillas:** subí un `.xlsx`, `.xls` o `.csv` y el bot guarda las hojas, filas y columnas para consultarlas después.
 - **Consultas sobre datos:** el agente busca, filtra, resume columnas y detecta celdas faltantes con herramientas, sin enviar la planilla completa al modelo.
+- **Identidad y límites:** el system prompt vive en `src/config/system-prompt.ts`; el bot responde en español, se presenta como Stoqra y no pide ni repite credenciales.
 - **Atención en paralelo:** los usuarios se atienden concurrentemente y los mensajes de un mismo chat se procesan en orden.
 - **Configuración guiada:** selección del proveedor con botones y cancelación en cualquier momento con `/cancel`.
 - **Agente extensible:** construido sobre LangChain y LangGraph, listo para sumar herramientas.
