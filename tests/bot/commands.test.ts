@@ -8,6 +8,7 @@ describe("comandos del bot", () => {
       "start",
       "setapikey",
       "reset",
+      "borrarkey",
       "help",
       "cancel",
     ]);

@@ -11,11 +11,13 @@ import {
 import { DEFAULT_MODEL } from "../../src/config";
 import type { Container } from "../../src/container";
 import { BotController } from "../../src/controllers/bot.controller";
+import type { UserRecord } from "../../src/db/database";
 import { setUpRoutes } from "../../src/routes/bot.routes";
 import type { AgentService } from "../../src/services/agent.service";
 import type { ApiKeyValidationResult, ApiKeyValidator } from "../../src/services/api-key-validator";
 import type { CryptoService } from "../../src/services/crypto.service";
 import type { UserService } from "../../src/services/user.service";
+import type { UserDataService } from "../../src/services/user-data.service";
 
 const USER_ID = 7;
 const PRIVATE_CHAT_ID = 7;
@@ -56,10 +58,15 @@ type Harness = {
   bot: Bot<BotContext>;
   calls: ApiCall[];
   createdUsers: CreatedUser[];
+  deletedUsers: string[];
   invalidatedUsers: string[];
   validatedKeys: { provider: string; apiKey: string; model: string | undefined }[];
   failDeleteMessage: () => void;
   setValidationResult: (result: ApiKeyValidationResult) => void;
+};
+
+type HarnessOptions = {
+  existingUser?: UserRecord | null;
 };
 
 let updateId = 1;
@@ -121,9 +128,10 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function createHarness(): Harness {
+function createHarness(options: HarnessOptions = {}): Harness {
   const calls: ApiCall[] = [];
   const createdUsers: CreatedUser[] = [];
+  const deletedUsers: string[] = [];
   const invalidatedUsers: string[] = [];
   const validatedKeys: { provider: string; apiKey: string; model: string | undefined }[] = [];
   let deleteMessageFails = false;
@@ -131,7 +139,7 @@ function createHarness(): Harness {
   const validationResults: ApiKeyValidationResult[] = [];
 
   const userService = {
-    getUser: async () => null,
+    getUser: async () => options.existingUser ?? null,
     createUser: async (
       userId: string,
       provider: string,
@@ -141,6 +149,12 @@ function createHarness(): Harness {
       createdUsers.push({ userId, provider, model, apiKeyEncrypted });
     },
     deleteUser: async () => {},
+  };
+
+  const userDataService = {
+    deleteUserData: async (userId: string) => {
+      deletedUsers.push(userId);
+    },
   };
 
   const cryptoService = {
@@ -203,6 +217,7 @@ function createHarness(): Harness {
     botController: new BotController(agentService as unknown as AgentService),
     cryptoService: cryptoService as unknown as CryptoService,
     userService: userService as unknown as UserService,
+    userDataService: userDataService as unknown as UserDataService,
   };
 
   setUpRoutes(bot, container, {
@@ -215,6 +230,7 @@ function createHarness(): Harness {
     bot,
     calls,
     createdUsers,
+    deletedUsers,
     invalidatedUsers,
     validatedKeys,
     failDeleteMessage: () => {
@@ -250,6 +266,10 @@ async function selectProvider(harness: Harness, provider = "openai"): Promise<vo
 
 async function selectDefaultModel(harness: Harness): Promise<void> {
   await harness.bot.handleUpdate(callbackUpdate("model:default"));
+}
+
+async function startDeleteFlow(harness: Harness): Promise<void> {
+  await harness.bot.handleUpdate(textUpdate("/borrarkey"));
 }
 
 afterEach(() => {
@@ -613,5 +633,75 @@ describe("conversación /setapikey", () => {
     await startFlow(harness);
 
     expect(countText(harness.calls, "Selecciona tu proveedor")).toBe(2);
+  });
+});
+
+describe("conversación /borrarkey", () => {
+  const existingUser: UserRecord = {
+    user_id: String(USER_ID),
+    provider: "openai",
+    model: "gpt-5-mini",
+    api_key_encrypted: "enc:sk-test-1234567890abcdef",
+    created_at: "2026-01-01 00:00:00",
+    updated_at: "2026-01-01 00:00:00",
+  };
+
+  test("solo se puede usar por privado", async () => {
+    const harness = createHarness({ existingUser });
+
+    await harness.bot.handleUpdate(textUpdate("/borrarkey", "group"));
+
+    expect(hasText(harness.calls, "por privado")).toBe(true);
+    expect(harness.deletedUsers).toHaveLength(0);
+  });
+
+  test("avisa si no hay una API key configurada", async () => {
+    const harness = createHarness();
+
+    await startDeleteFlow(harness);
+
+    expect(hasText(harness.calls, "No tenés una API key configurada")).toBe(true);
+    expect(harness.deletedUsers).toHaveLength(0);
+  });
+
+  test("no borra nada si se cancela con el botón", async () => {
+    const harness = createHarness({ existingUser });
+
+    await startDeleteFlow(harness);
+    await harness.bot.handleUpdate(callbackUpdate("borrarkey:cancel"));
+
+    expect(hasText(harness.calls, "No borré nada")).toBe(true);
+    expect(harness.deletedUsers).toHaveLength(0);
+  });
+
+  test("no borra nada si se cancela con /cancel", async () => {
+    const harness = createHarness({ existingUser });
+
+    await startDeleteFlow(harness);
+    await harness.bot.handleUpdate(textUpdate("/cancel"));
+
+    expect(hasText(harness.calls, "No borré nada")).toBe(true);
+    expect(harness.deletedUsers).toHaveLength(0);
+  });
+
+  test("borra los datos al confirmar y recuerda revocar la key", async () => {
+    const harness = createHarness({ existingUser });
+
+    await startDeleteFlow(harness);
+    await harness.bot.handleUpdate(callbackUpdate("borrarkey:confirm"));
+
+    expect(harness.deletedUsers).toEqual([String(USER_ID)]);
+    expect(hasText(harness.calls, "No queda ningún dato tuyo")).toBe(true);
+    expect(hasText(harness.calls, "revocar la key en el panel de openai")).toBe(true);
+  });
+
+  test("reenviar /borrarkey durante la confirmación no reinicia el flujo", async () => {
+    const harness = createHarness({ existingUser });
+
+    await startDeleteFlow(harness);
+    await startDeleteFlow(harness);
+
+    expect(hasText(harness.calls, "Ya hay una confirmación en curso")).toBe(true);
+    expect(countText(harness.calls, "Vas a borrar tu configuración")).toBe(1);
   });
 });

@@ -183,4 +183,19 @@ describe("BunSqliteSaver", () => {
     expect(await collectIds(saver, config("thread-1"))).toEqual([]);
     expect(await saver.getTuple(config("thread-2"))).toBeDefined();
   });
+
+  test("deleteUserThreads borra solo los threads del usuario", async () => {
+    await saver.put(config("7-7"), checkpoint("0001"), metadata(0));
+    await saver.putWrites(config("7-7", "0001"), [["messages", ["hola"]]], "task-1");
+    await saver.put(config("7-8"), checkpoint("0001"), metadata(0));
+    await saver.put(config("8-7"), checkpoint("0001"), metadata(0));
+    await saver.putWrites(config("8-7", "0001"), [["messages", ["chau"]]], "task-2");
+
+    const removed = await saver.deleteUserThreads("7");
+
+    expect(removed.sort()).toEqual(["7-7", "7-8"]);
+    expect(await saver.getTuple(config("7-7"))).toBeUndefined();
+    expect(await saver.getTuple(config("7-8"))).toBeUndefined();
+    expect(await saver.getTuple(config("8-7"))).toBeDefined();
+  });
 });

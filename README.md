@@ -43,6 +43,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 | `/start`     | Saluda e indica cómo configurar el bot                                  |
 | `/setapikey` | Inicia la configuración de proveedor, modelo y API key (o la reemplaza) |
 | `/reset`     | Borra la memoria de la conversación actual                              |
+| `/borrarkey` | Elimina tu API key, conversaciones y datos (con confirmación)           |
 | `/help`      | Lista los comandos disponibles                                          |
 | `/guardar`   | Guarda la key aunque no se haya podido verificar con el proveedor       |
 | `/cancel`    | Cancela la configuración en curso                                       |
@@ -149,6 +150,7 @@ Al iniciar correctamente verás en consola: `Bot @tu_bot is running...`. La base
 - Las credenciales y el historial viven en `stoqra.db`, que está excluida del repositorio mediante `.gitignore`. Protege ese archivo y tu `.env`.
 - Ten en cuenta que, como cualquier mensaje de Telegram, la API key pasa por los servidores de Telegram al enviarla. Usa una key dedicada para el bot y revócala desde tu proveedor si sospechas que se expuso.
 - Configura tu API key **solo en chats privados**, nunca en grupos.
+- `/borrarkey` (también solo por privado) elimina la fila del usuario, todas sus conversaciones en SQLite y el agente cacheado. Después de usarlo, revocá la key en el panel de tu proveedor.
 - Cada usuario tiene un límite de mensajes por ventana y un largo máximo de entrada, configurables por entorno. Los mensajes que superan el límite no llegan al modelo.
 
 ## Cómo funciona

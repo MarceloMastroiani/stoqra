@@ -207,6 +207,27 @@ export class BunSqliteSaver extends BaseCheckpointSaver {
     this.db.run(`DELETE FROM writes WHERE thread_id = ?`, [threadId]);
   }
 
+  // Borra todas las conversaciones de un usuario. Los threads se nombran
+  // `usuario-chat`, así que el prefijo alcanza para no tocar a otros usuarios.
+  async deleteUserThreads(userId: string): Promise<string[]> {
+    const prefix = `${userId}-%`;
+    const rows = this.db
+      .query(
+        `SELECT DISTINCT thread_id FROM checkpoints WHERE thread_id = ? OR thread_id LIKE ?
+         UNION
+         SELECT DISTINCT thread_id FROM writes WHERE thread_id = ? OR thread_id LIKE ?`,
+      )
+      .all(userId, prefix, userId, prefix) as { thread_id: string }[];
+
+    this.db.run(`DELETE FROM checkpoints WHERE thread_id = ? OR thread_id LIKE ?`, [
+      userId,
+      prefix,
+    ]);
+    this.db.run(`DELETE FROM writes WHERE thread_id = ? OR thread_id LIKE ?`, [userId, prefix]);
+
+    return rows.map((row) => row.thread_id);
+  }
+
   // Conserva solo los últimos `checkpointsKeep` checkpoints de cada thread y
   // limpia los writes que quedaron huérfanos.
   private prune(threadId: string, checkpointNs: string): void {
