@@ -33,7 +33,7 @@ Con este enfoque no hay costos compartidos: lo que consumas se factura en tu cue
 ## Cómo se usa
 
 1. Abre una conversación **privada** con el bot y envía `/start`.
-2. Envía `/setapikey` **por privado**, elige tu proveedor y pega tu API key. El bot la verifica contra el proveedor antes de guardarla: si la rechaza, te pide otra; si no puede verificarla (error de red o del proveedor), te ofrece guardarla igual con `/guardar`. Usa una key dedicada para el bot: el mensaje se borra del chat apenas lo recibe y, si el borrado falla, te avisa para que la revoques.
+2. Envía `/setapikey` **por privado**, elige tu proveedor y el modelo (o acepta el modelo por defecto), y pega tu API key. El bot verifica la key y que el modelo exista en el proveedor antes de guardar: si la key es rechazada, te pide otra; si el modelo no está disponible, te pide otro sin volver a pedir la key; si no puede verificar por un error de red o del proveedor, te ofrece guardar igual con `/guardar`. Usa una key dedicada para el bot: el mensaje se borra del chat apenas lo recibe y, si el borrado falla, te avisa para que la revoques.
 3. Escribe cualquier mensaje y el bot responderá usando tu modelo.
 
 ### Comandos
@@ -60,7 +60,7 @@ Las respuestas se envían como **texto plano** (sin `parse_mode`), para no rompe
 | `groq`       | `llama-3.3-70b-versatile` |
 | `deepseek`   | `deepseek-chat`           |
 
-Los modelos por defecto y los parámetros (`temperature: 0`, `maxTokens: 1024`) se definen en [`src/config/index.ts`](./src/config/index.ts).
+Los modelos por defecto y los parámetros (`temperature: 0`, `maxTokens: 1024`) se definen en [`src/config/index.ts`](./src/config/index.ts). Durante `/setapikey` podés aceptar el modelo por defecto o escribir otro; el bot comprueba que el modelo figure en la lista del proveedor antes de guardarlo.
 
 ### Estado de verificación de proveedores
 

@@ -10,10 +10,12 @@ import { logger } from "../../utils/logger";
 import type { BotContext, ConversationContext } from "../context";
 
 const PROVIDER_CALLBACK_PREFIX = "provider:";
+const MODEL_DEFAULT_CALLBACK = "model:default";
 const CANCEL_COMMAND_PATTERN = /^\/cancel(@\w+)?$/i;
 const SET_API_KEY_COMMAND_PATTERN = /^\/setapikey(@\w+)?$/i;
 const SAVE_ANYWAY_COMMAND_PATTERN = /^\/guardar(@\w+)?$/i;
 const MIN_API_KEY_LENGTH = 16;
+const MAX_MODEL_LENGTH = 100;
 
 export const SET_API_KEY_CONVERSATION = "setApiKey";
 export const SET_API_KEY_TIMEOUT_MS = 10 * 60 * 1000;
@@ -69,6 +71,35 @@ export function validateApiKeyInput(rawText: string): ApiKeyValidation {
   return { ok: true, value };
 }
 
+export function validateModelInput(rawText: string): ApiKeyValidation {
+  const value = rawText.trim();
+
+  if (value.startsWith("/")) {
+    return {
+      ok: false,
+      message:
+        "Eso es un comando, no un modelo. Escribí el nombre del modelo, elegí el botón del modelo por defecto o usá /cancel para cancelar.",
+    };
+  }
+
+  if (/\s/.test(value)) {
+    return {
+      ok: false,
+      message:
+        "El nombre del modelo no puede tener espacios. Volvé a escribirlo o usá /cancel para cancelar.",
+    };
+  }
+
+  if (value.length > MAX_MODEL_LENGTH) {
+    return {
+      ok: false,
+      message: `El nombre del modelo es demasiado largo (máximo ${MAX_MODEL_LENGTH} caracteres). Volvé a escribirlo o usá /cancel para cancelar.`,
+    };
+  }
+
+  return { ok: true, value };
+}
+
 const FLOW_IN_PROGRESS_MESSAGE =
   "Ya hay una configuración en curso. Terminá ese flujo o enviá /cancel para cancelarlo.";
 
@@ -118,10 +149,7 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
 
         if (isProvider(candidate)) {
           provider = candidate;
-          const modelDefault = DEFAULT_MODEL[provider];
-          await providerCtx.editMessageText(
-            `Proveedor: ${provider}\n\nModelo por defecto: ${modelDefault}`,
-          );
+          await providerCtx.editMessageText(`Proveedor: ${provider}`);
           break;
         }
 
@@ -147,7 +175,59 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
     const modelDefault = DEFAULT_MODEL[provider];
 
     await ctx.reply(
-      `Ingresá tu API key de ${provider}:\n\n` +
+      `Proveedor: ${provider}\n\n` +
+        "Elegí el modelo que querés usar. Podés aceptar el modelo por defecto o escribir el nombre de otro modelo.",
+      {
+        reply_markup: new InlineKeyboard().text(`Usar ${modelDefault}`, MODEL_DEFAULT_CALLBACK),
+      },
+    );
+
+    let model: string | undefined;
+
+    while (!model) {
+      const modelCtx = await conversation.wait({ maxMilliseconds: SET_API_KEY_TIMEOUT_MS });
+
+      if (modelCtx.callbackQuery) {
+        await modelCtx.answerCallbackQuery();
+
+        const data = modelCtx.callbackQuery.data ?? "";
+
+        if (data === MODEL_DEFAULT_CALLBACK) {
+          model = modelDefault;
+          await modelCtx.editMessageText(`Proveedor: ${provider}\nModelo: ${model}`);
+          break;
+        }
+
+        await modelCtx.reply(
+          "Elegí el modelo por defecto con el botón o escribí el nombre de un modelo. Usá /cancel para cancelar.",
+        );
+        continue;
+      }
+
+      const text = modelCtx.message?.text?.trim() ?? "";
+
+      if (isCancelCommand(text)) {
+        await modelCtx.reply("Configuración cancelada.");
+        await conversation.halt();
+      }
+
+      if (isSetApiKeyCommand(text)) {
+        await modelCtx.reply(FLOW_IN_PROGRESS_MESSAGE);
+        continue;
+      }
+
+      const validation = validateModelInput(text);
+      if (!validation.ok) {
+        await modelCtx.reply(validation.message);
+        continue;
+      }
+
+      model = validation.value;
+      await modelCtx.reply(`Proveedor: ${provider}\nModelo: ${model}`);
+    }
+
+    await ctx.reply(
+      `Ingresá tu API key de ${provider} para el modelo ${model}:\n\n` +
         "Recomendación: usá una key dedicada para el bot, así podés revocarla sin afectar otros usos.\n" +
         "La guardo cifrada, borro tu mensaje apenas la recibo y la verifico contra el proveedor.",
     );
@@ -156,76 +236,124 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
       maxMilliseconds: SET_API_KEY_TIMEOUT_MS,
     });
     let apiKey: string | undefined;
+    let candidateKey: string | undefined;
     let pendingUnverifiedKey: string | undefined;
 
     for (;;) {
-      const text = keyCtx.message.text.trim();
+      if (!candidateKey) {
+        const text = keyCtx.message.text.trim();
 
-      if (isCancelCommand(text)) {
-        await keyCtx.reply("Configuración cancelada.");
-        await conversation.halt();
-      }
-
-      if (pendingUnverifiedKey) {
-        if (isSaveAnywayCommand(text)) {
-          apiKey = pendingUnverifiedKey;
-          break;
+        if (isCancelCommand(text)) {
+          await keyCtx.reply("Configuración cancelada.");
+          await conversation.halt();
         }
 
-        if (text.startsWith("/")) {
-          await keyCtx.reply(
-            "Para guardar la key igual enviá /guardar; para reintentar, mandá otra key; o usá /cancel para cancelar.",
-          );
+        if (pendingUnverifiedKey) {
+          if (isSaveAnywayCommand(text)) {
+            apiKey = pendingUnverifiedKey;
+            break;
+          }
+
+          if (text.startsWith("/")) {
+            await keyCtx.reply(
+              "Para guardar la key igual enviá /guardar; para reintentar, mandá otra key; o usá /cancel para cancelar.",
+            );
+            keyCtx = await conversation.waitFor("message:text", {
+              maxMilliseconds: SET_API_KEY_TIMEOUT_MS,
+            });
+            continue;
+          }
+
+          pendingUnverifiedKey = undefined;
+        }
+
+        if (isSetApiKeyCommand(text)) {
+          await keyCtx.reply(FLOW_IN_PROGRESS_MESSAGE);
           keyCtx = await conversation.waitFor("message:text", {
             maxMilliseconds: SET_API_KEY_TIMEOUT_MS,
           });
           continue;
         }
 
-        pendingUnverifiedKey = undefined;
-      }
-
-      if (isSetApiKeyCommand(text)) {
-        await keyCtx.reply(FLOW_IN_PROGRESS_MESSAGE);
-        keyCtx = await conversation.waitFor("message:text", {
-          maxMilliseconds: SET_API_KEY_TIMEOUT_MS,
-        });
-        continue;
-      }
-
-      // Cualquier texto que no sea un comando se borra, aun si después no pasa
-      // la validación de formato: puede contener parte de la key.
-      if (!text.startsWith("/")) {
-        try {
-          await keyCtx.deleteMessage();
-        } catch (error) {
-          logger.error({ err: error }, "failed to delete api key message");
-          await keyCtx.reply(
-            "⚠️ No pude borrar tu mensaje con la API key. Borralo a mano ahora mismo y revocá/rotá la key en tu proveedor; después volvé a configurarla con /setapikey. No guardé la key.",
-          );
-          return;
+        // Cualquier texto que no sea un comando se borra, aun si después no pasa
+        // la validación de formato: puede contener parte de la key.
+        if (!text.startsWith("/")) {
+          try {
+            await keyCtx.deleteMessage();
+          } catch (error) {
+            logger.error({ err: error }, "failed to delete api key message");
+            await keyCtx.reply(
+              "⚠️ No pude borrar tu mensaje con la API key. Borralo a mano ahora mismo y revocá/rotá la key en tu proveedor; después volvé a configurarla con /setapikey. No guardé la key.",
+            );
+            return;
+          }
         }
-      }
 
-      const validation = validateApiKeyInput(text);
-      if (!validation.ok) {
-        await keyCtx.reply(validation.message);
-        keyCtx = await conversation.waitFor("message:text", {
-          maxMilliseconds: SET_API_KEY_TIMEOUT_MS,
-        });
-        continue;
+        const validation = validateApiKeyInput(text);
+        if (!validation.ok) {
+          await keyCtx.reply(validation.message);
+          keyCtx = await conversation.waitFor("message:text", {
+            maxMilliseconds: SET_API_KEY_TIMEOUT_MS,
+          });
+          continue;
+        }
+
+        candidateKey = validation.value;
       }
 
       const result = await conversation.external(() =>
-        deps.apiKeyValidator.validate(provider, validation.value),
+        deps.apiKeyValidator.validate(provider, candidateKey as string, model),
       );
 
       if (result.status === "valid") {
-        apiKey = validation.value;
+        apiKey = candidateKey;
         break;
       }
 
+      if (result.status === "invalid" && result.reason === "model") {
+        await keyCtx.reply(
+          `❌ El modelo "${model}" no está disponible en ${provider}. Escribí otro nombre de modelo o usá /cancel para cancelar.`,
+        );
+
+        // Pedimos otro modelo y revalidamos la misma key, que ya borramos del chat.
+        for (;;) {
+          keyCtx = await conversation.waitFor("message:text", {
+            maxMilliseconds: SET_API_KEY_TIMEOUT_MS,
+          });
+
+          const text = keyCtx.message.text.trim();
+
+          if (isCancelCommand(text)) {
+            await keyCtx.reply("Configuración cancelada.");
+            await conversation.halt();
+          }
+
+          if (isSetApiKeyCommand(text)) {
+            await keyCtx.reply(FLOW_IN_PROGRESS_MESSAGE);
+            continue;
+          }
+
+          if (text.startsWith("/")) {
+            await keyCtx.reply("Escribí el nombre del modelo o usá /cancel para cancelar.");
+            continue;
+          }
+
+          const validation = validateModelInput(text);
+          if (!validation.ok) {
+            await keyCtx.reply(validation.message);
+            continue;
+          }
+
+          model = validation.value;
+          await keyCtx.reply(`Proveedor: ${provider}\nModelo: ${model}`);
+          break;
+        }
+
+        continue;
+      }
+
       if (result.status === "invalid") {
+        candidateKey = undefined;
         await keyCtx.reply(
           "❌ El proveedor rechazó esa API key. Verificala y volvé a escribirla, o usá /cancel para cancelar.",
         );
@@ -235,7 +363,8 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
         continue;
       }
 
-      pendingUnverifiedKey = validation.value;
+      pendingUnverifiedKey = candidateKey;
+      candidateKey = undefined;
       await keyCtx.reply(
         `⚠️ No pude verificar la API key con el proveedor (${result.detail}). Podés reenviar otra key, enviar /guardar para guardarla igual bajo tu responsabilidad, o /cancel para cancelar.`,
       );
@@ -248,7 +377,7 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
 
     const apiKeyEncrypted = await conversation.external(() => deps.cryptoService.encrypt(apiKey));
     await conversation.external(() =>
-      deps.userService.createUser(userId, provider, modelDefault, apiKeyEncrypted),
+      deps.userService.createUser(userId, provider, model, apiKeyEncrypted),
     );
 
     // Descartamos el agente cacheado para que use la key nueva.
@@ -257,7 +386,7 @@ export function createSetApiKeyConversation(deps: SetApiKeyDeps) {
     });
 
     await keyCtx.reply(
-      `✅ Configuración guardada.\n\nProveedor: ${provider}\nModelo: ${modelDefault}\nAPI Key: configurada`,
+      `✅ Configuración guardada.\n\nProveedor: ${provider}\nModelo: ${model}\nAPI Key: configurada`,
     );
   };
 }
